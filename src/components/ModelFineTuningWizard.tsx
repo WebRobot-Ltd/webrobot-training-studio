@@ -24,6 +24,8 @@ import { createFineTuningJob } from '../client';
 export interface FineTuningWizardData {
   // Step 1: Model Selection
   baseModel: string;
+  /** Hugging Face id typed when baseModel === 'custom'. */
+  customBaseModel?: string;
   modelType: 'llm' | 'embedding' | 'classification' | 'custom';
   modelName: string;
   modelDescription: string;
@@ -31,6 +33,10 @@ export interface FineTuningWizardData {
   // Step 2: Data Source (only raw data sources)
   dataSourceType: 'dataset' | 'external';
   selectedDatasetId?: string;
+  /** Columns of the selected dataset (from its schema), offered as {placeholders} in Step 4. */
+  selectedDatasetColumns?: string[];
+  /** MinIO path of the selected dataset (s3a://…), used by the RunPod / EuroHPC engines. */
+  selectedDatasetPath?: string;
   externalDataSource?: {
     url?: string;
     format?: 'json' | 'csv' | 'parquet';
@@ -53,6 +59,16 @@ export interface FineTuningWizardData {
     }>;
     outputFormat: 'jsonl' | 'csv' | 'parquet';
     outputPath?: string;
+    /** Dataset rows -> training examples (RunPod engine): templates with {column}, optional teacher model. */
+    prepare?: {
+      enabled: boolean;
+      promptTemplate: string;
+      responseTemplate?: string;
+      systemPrompt?: string;
+      teacherModel?: string;
+      teacherInstruction?: string;
+      maxRows?: number;
+    };
   };
 
   // Step 4: Training Configuration
@@ -61,6 +77,11 @@ export interface FineTuningWizardData {
     learningRate: number;
     batchSize: number;
     validationSplit: number;
+    /** full | lora | qlora (RunPod / EuroHPC engines). */
+    method?: 'full' | 'lora' | 'qlora';
+    loraR?: number;
+    loraAlpha?: number;
+    maxExamples?: number;
     hyperparameters: Record<string, any>;
   };
 
@@ -70,6 +91,13 @@ export interface FineTuningWizardData {
     apiKey?: string;
     endpoint?: string;
     modelEndpoint?: string;
+    /** RunPod engine (WebRobot runs the pod on the tenant's RunPod key). */
+    runpod?: {
+      credentialId?: number;
+      gpuType: string;
+      hours: number;
+      evaluate: boolean;
+    };
   };
 
   // Step 6: Hugging Face Publishing
@@ -167,14 +195,18 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
       const payload = {
         model_name: wizardData.modelName,
         model_description: wizardData.modelDescription,
-        base_model: wizardData.baseModel,
+        base_model: wizardData.baseModel === 'custom' ? (wizardData.customBaseModel || '') : wizardData.baseModel,
         model_type: wizardData.modelType,
         ai_provider: wizardData.aiProvider.provider,
-        training_config: wizardData.trainingConfig,
+        training_config:
+          wizardData.aiProvider.provider === 'runpod'
+            ? { ...wizardData.trainingConfig, runpod: wizardData.aiProvider.runpod }
+            : wizardData.trainingConfig,
         etl_pipeline: wizardData.etlPipeline,
         data_source: {
           type: wizardData.dataSourceType,
           dataset_id: wizardData.selectedDatasetId,
+          dataset_path: wizardData.selectedDatasetPath,
           external: wizardData.externalDataSource,
         },
         pipeline_template: wizardData.pipelineTemplate,

@@ -77,7 +77,19 @@ export function Step2DataSource({ data, onUpdate }: Step2DataSourceProps) {
             ) : (
               <select
                 value={data.selectedDatasetId || ''}
-                onChange={(e) => onUpdate({ selectedDatasetId: e.target.value })}
+                onChange={(e) => {
+                  const ds = datasets.find((d) => String(d.id) === e.target.value);
+                  let cols: string[] = [];
+                  try {
+                    const sc = ds?.trinoSchema ?? ds?.attributes?.trinoSchema;
+                    cols = (typeof sc === 'string' ? JSON.parse(sc) : sc || []).map((c: any) => c.name).filter(Boolean);
+                  } catch { cols = []; }
+                  onUpdate({
+                    selectedDatasetId: e.target.value,
+                    selectedDatasetColumns: cols,
+                    selectedDatasetPath: ds?.storagePath ?? ds?.attributes?.storagePath,
+                  });
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               >
                 <option value="">Select a dataset...</option>

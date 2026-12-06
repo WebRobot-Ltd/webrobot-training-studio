@@ -8,6 +8,10 @@ interface Step4ETLPipelineProps {
 }
 
 export function Step4ETLPipeline({ data, onUpdate }: Step4ETLPipelineProps) {
+  const prep = data.etlPipeline.prepare || { enabled: false, promptTemplate: '' };
+  const cols = data.selectedDatasetColumns || [];
+  const setPrep = (u: Partial<NonNullable<FineTuningWizardData['etlPipeline']['prepare']>>) =>
+    onUpdate({ etlPipeline: { ...data.etlPipeline, prepare: { ...prep, ...u } } });
   const addTransformation = (type: 'filter' | 'map' | 'aggregate' | 'join' | 'custom') => {
     const newTransform = {
       type,
@@ -38,6 +42,104 @@ export function Step4ETLPipeline({ data, onUpdate }: Step4ETLPipelineProps) {
         <p className="mt-1 text-sm text-gray-600">
           Configure the data transformation pipeline to prepare your training dataset
         </p>
+      </div>
+
+      <div className="space-y-4 p-4 border border-purple-200 rounded-lg">
+        <div className="flex items-center justify-between">
+          <div>
+            <label className="text-sm font-medium text-gray-700">Build training examples from the dataset</label>
+            <p className="text-xs text-gray-500 mt-1">
+              Each row becomes a conversation: a user message from the prompt template and the expected answer from
+              the response template, or written by an open-weight teacher model. Duplicates and empty rows are dropped,
+              then the examples are split into training and validation. RunPod engine.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={!!prep.enabled}
+            onChange={(e) => setPrep({ enabled: e.target.checked })}
+            className="h-5 w-5"
+          />
+        </div>
+        {prep.enabled && (
+          <div className="space-y-3">
+            {cols.length > 0 && (
+              <div className="text-xs text-gray-600">
+                Columns:{' '}
+                {cols.map((c) => (
+                  <code key={c} className="mr-1 px-1 bg-gray-100 rounded">{'{' + c + '}'}</code>
+                ))}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Prompt template *</label>
+              <textarea
+                rows={3}
+                value={prep.promptTemplate || ''}
+                onChange={(e) => setPrep({ promptTemplate: e.target.value })}
+                placeholder={'Classify this tender:\n{title}\n{description}'}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">
+                Response template (the expected answer; leave empty to have a teacher model write it)
+              </label>
+              <input
+                type="text"
+                value={prep.responseTemplate || ''}
+                onChange={(e) => setPrep({ responseTemplate: e.target.value })}
+                placeholder="{category}"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+              />
+            </div>
+            {!prep.responseTemplate && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Teacher model (Hugging Face id, needs a GPU)</label>
+                  <input
+                    type="text"
+                    value={prep.teacherModel || ''}
+                    onChange={(e) => setPrep({ teacherModel: e.target.value.trim() })}
+                    placeholder="Qwen/Qwen3-4B-Instruct-2507"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Instruction for the teacher</label>
+                  <input
+                    type="text"
+                    value={prep.teacherInstruction || ''}
+                    onChange={(e) => setPrep({ teacherInstruction: e.target.value })}
+                    placeholder="Answer with the category only."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                  />
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">System prompt (optional, kept in the examples)</label>
+                <input
+                  type="text"
+                  value={prep.systemPrompt || ''}
+                  onChange={(e) => setPrep({ systemPrompt: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Max rows (empty = all)</label>
+                <input
+                  type="number"
+                  min={10}
+                  value={prep.maxRows ?? ''}
+                  onChange={(e) => setPrep({ maxRows: e.target.value ? parseInt(e.target.value) : undefined })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">

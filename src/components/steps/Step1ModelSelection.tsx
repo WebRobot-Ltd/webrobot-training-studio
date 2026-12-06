@@ -8,14 +8,17 @@ interface Step1ModelSelectionProps {
 }
 
 export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps) {
+  // Hugging Face ids (open-weight models): usable as-is by the RunPod / EuroHPC engines
+  // (LoRA/QLoRA with peft), and by managed providers that accept HF ids.
   const baseModels = [
-    { id: 'llama-3-8b', name: 'Llama 3 8B', type: 'llm' },
-    { id: 'llama-3-70b', name: 'Llama 3 70B', type: 'llm' },
-    { id: 'mistral-7b', name: 'Mistral 7B', type: 'llm' },
-    { id: 'phi-3', name: 'Phi-3', type: 'llm' },
-    { id: 'bert-base', name: 'BERT Base', type: 'embedding' },
-    { id: 'sentence-transformers', name: 'Sentence Transformers', type: 'embedding' },
-    { id: 'custom', name: 'Custom Model', type: 'custom' },
+    { id: 'Qwen/Qwen3-0.6B', name: 'Qwen3 0.6B (fast tests, any GPU)', type: 'llm' },
+    { id: 'Qwen/Qwen3-4B-Instruct-2507', name: 'Qwen3 4B Instruct', type: 'llm' },
+    { id: 'Qwen/Qwen3-8B', name: 'Qwen3 8B', type: 'llm' },
+    { id: 'mistralai/Mistral-7B-Instruct-v0.3', name: 'Mistral 7B Instruct v0.3', type: 'llm' },
+    { id: 'meta-llama/Llama-3.1-8B-Instruct', name: 'Llama 3.1 8B Instruct (gated: HF token)', type: 'llm' },
+    { id: 'microsoft/Phi-3.5-mini-instruct', name: 'Phi-3.5 mini', type: 'llm' },
+    { id: 'BAAI/bge-base-en-v1.5', name: 'BGE Base (embedding)', type: 'embedding' },
+    { id: 'custom', name: 'Custom model (Hugging Face id)', type: 'custom' },
   ];
 
   return (
@@ -77,7 +80,9 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
             </label>
             <input
               type="text"
-              placeholder="e.g., huggingface.co/model-name or local path"
+              placeholder="e.g. Qwen/Qwen2.5-7B-Instruct"
+              value={data.customBaseModel || ''}
+              onChange={(e) => onUpdate({ customBaseModel: e.target.value.trim() })}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
           </div>

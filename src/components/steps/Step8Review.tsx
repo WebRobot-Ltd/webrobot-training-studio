@@ -105,6 +105,16 @@ export function Step8Review({ data, onSubmit }: Step8ReviewProps) {
               <span className="text-gray-600">Validation Split:</span>
               <span className="font-medium">{data.trainingConfig.validationSplit}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">Method:</span>
+              <span className="font-medium uppercase">{data.trainingConfig.method || 'lora'}</span>
+            </div>
+            {(data.trainingConfig.method || 'lora') !== 'full' && (
+              <div className="flex justify-between">
+                <span className="text-gray-600">LoRA r / alpha:</span>
+                <span className="font-medium">{data.trainingConfig.loraR ?? 16} / {data.trainingConfig.loraAlpha ?? 32}</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -115,6 +125,26 @@ export function Step8Review({ data, onSubmit }: Step8ReviewProps) {
               <span className="text-gray-600">Provider:</span>
               <span className="font-medium capitalize">{data.aiProvider.provider}</span>
             </div>
+            {data.aiProvider.provider === 'runpod' && data.aiProvider.runpod && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">GPU:</span>
+                  <span className="font-medium">{data.aiProvider.runpod.gpuType}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Max hours / evaluation:</span>
+                  <span className="font-medium">{data.aiProvider.runpod.hours} h / {data.aiProvider.runpod.evaluate ? 'yes' : 'no'}</span>
+                </div>
+              </>
+            )}
+            {data.etlPipeline.prepare?.enabled && (
+              <div className="flex justify-between">
+                <span className="text-gray-600">Training examples:</span>
+                <span className="font-medium">
+                  {data.etlPipeline.prepare.responseTemplate ? 'from templates' : `written by ${data.etlPipeline.prepare.teacherModel || '?'}`}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

@@ -107,6 +107,11 @@ export const listProjects = () => call<any>('GET', '/api/projects').then(asArray
 export const listTogetherAiCredentials = () =>
   call<any>('GET', '/api/cloud-credentials?provider=TOGETHERAI').then(asArray);
 
+// Cloud credentials of a given provider (e.g. 'runpod': the tenant's RunPod key, used by the
+// RunPod engine). Only id and name are needed by the wizard; the key itself stays server side.
+export const listCloudCredentials = (provider: string) =>
+  call<any>('GET', `/api/cloud-credentials?provider=${encodeURIComponent(provider)}`).then(asArray);
+
 // ── Hugging Face (Step 7) ────────────────────────────────────────────────────
 
 export interface HfTokenValidation {
