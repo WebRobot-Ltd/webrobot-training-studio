@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { FineTuningWizardData } from '../ModelFineTuningWizard';
+import { EtlDesigner } from '../EtlDesigner';
 import { listDatasets } from '../../client';
 
 interface Step2DataSourceProps {
@@ -46,8 +47,8 @@ export function Step2DataSource({ data, onUpdate }: Step2DataSourceProps) {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Data Source Type
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            {(['dataset', 'external'] as const).map((type) => (
+          <div className="grid grid-cols-3 gap-3">
+            {(['dataset', 'new', 'external'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
@@ -58,7 +59,7 @@ export function Step2DataSource({ data, onUpdate }: Step2DataSourceProps) {
                     : 'border-gray-200 hover:border-gray-300'
                 }`}
               >
-                {type === 'external' ? 'External URL' : 'Dataset'}
+                {type === 'external' ? 'External URL' : type === 'new' ? 'New data (data engineer agent)' : 'Existing dataset'}
               </button>
             ))}
           </div>
@@ -103,6 +104,8 @@ export function Step2DataSource({ data, onUpdate }: Step2DataSourceProps) {
           </div>
         )}
 
+
+        {data.dataSourceType === 'new' && <EtlDesigner data={data} onUpdate={onUpdate} />}
 
         {data.dataSourceType === 'external' && (
           <div className="space-y-4">

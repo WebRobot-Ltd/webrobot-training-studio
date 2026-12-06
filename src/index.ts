@@ -18,6 +18,7 @@ export { WizardProgress } from './components/WizardProgress';
 export { WizardNavigation } from './components/WizardNavigation';
 export { Button } from './components/Button';
 export { PlanAssistant, extractPlan, planToWizard } from './components/PlanAssistant';
+export { EtlDesigner, readDesignerAnswer } from './components/EtlDesigner';
 export type { FineTuningPlan } from './components/PlanAssistant';
 
 export { Step1ModelSelection } from './components/steps/Step1ModelSelection';

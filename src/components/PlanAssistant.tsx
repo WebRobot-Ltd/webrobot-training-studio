@@ -21,7 +21,9 @@ export interface FineTuningPlan {
   modelDescription?: string;
   baseModel?: string;
   modelType?: FineTuningWizardData['modelType'];
-  datasetId?: string | number;
+  datasetId?: string | number | null;
+  /** No suitable dataset: brief for the data engineer agent (Step 2 → New data). */
+  etlGoal?: string;
   prepare?: {
     promptTemplate?: string; responseTemplate?: string; systemPrompt?: string;
     teacherModel?: string; teacherInstruction?: string; maxRows?: number | null;
@@ -66,6 +68,10 @@ export async function planToWizard(plan: FineTuningPlan, current: FineTuningWiza
       'meta-llama/Llama-3.1-8B-Instruct', 'microsoft/Phi-3.5-mini-instruct', 'BAAI/bge-base-en-v1.5'];
     if (known.includes(plan.baseModel)) u.baseModel = plan.baseModel;
     else { u.baseModel = 'custom'; u.customBaseModel = plan.baseModel; }
+  }
+  if (plan.datasetId == null && plan.etlGoal) {
+    u.dataSourceType = 'new';
+    u.etlDraft = { ...(current.etlDraft || {}), goal: plan.etlGoal };
   }
   if (plan.datasetId != null) {
     u.dataSourceType = 'dataset';
@@ -139,7 +145,7 @@ export function PlanAssistant({ data, onApply }: {
   const [run, setRun] = useState<{ eid: string; startedAt: number } | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [msg, setMsg] = useState<{ error?: boolean; text: string } | null>(null);
-  const [outcome, setOutcome] = useState<{ summary?: string; warnings?: string[] } | null>(null);
+  const [outcome, setOutcome] = useState<{ summary?: string; warnings?: string[]; etl?: boolean } | null>(null);
 
   const start = async () => {
     setMsg(null);
@@ -180,7 +186,11 @@ export function PlanAssistant({ data, onApply }: {
       const ans = extractPlan(r.result);
       if (!ans.plan) { setMsg({ error: !ans.needs, text: ans.needs || 'The assistant gave no plan: describe the goal again' }); return; }
       onApply(await planToWizard(ans.plan, data));
-      setOutcome({ summary: ans.summary, warnings: ans.warnings });
+      setOutcome({
+        summary: ans.summary,
+        warnings: ans.warnings,
+        etl: ans.plan.datasetId == null && !!ans.plan.etlGoal,
+      });
     };
     tick();
     return () => { stop = true; clearTimeout(timer); clearInterval(clock); };
@@ -216,7 +226,14 @@ export function PlanAssistant({ data, onApply }: {
         <div className="mt-3 text-sm text-gray-800 space-y-1">
           {outcome.summary && <p><strong>Plan applied to the steps.</strong> {outcome.summary}</p>}
           {outcome.warnings?.filter(Boolean).map((w) => <p key={w} className="text-amber-800">⚠ {w}</p>)}
-          <p className="text-gray-600">Review each step, change what you want, then submit. Nothing runs until you start it.</p>
+          {outcome.etl ? (
+            <p className="text-purple-800">
+              No dataset of yours fits yet: Step 2 → <strong>New data</strong> has the brief for the data engineer agent.
+              Design and run the pipeline there, then press “Plan it” again to complete the training examples.
+            </p>
+          ) : (
+            <p className="text-gray-600">Review each step, change what you want, then submit. Nothing runs until you start it.</p>
+          )}
         </div>
       )}
     </div>

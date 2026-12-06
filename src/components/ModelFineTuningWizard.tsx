@@ -32,7 +32,14 @@ export interface FineTuningWizardData {
   modelDescription: string;
 
   // Step 2: Data Source (only raw data sources)
-  dataSourceType: 'dataset' | 'external';
+  dataSourceType: 'dataset' | 'external' | 'new';
+  /** New data collected by an ETL pipeline designed by the data engineer agent (Step 2, 'new'). */
+  etlDraft?: {
+    goal: string;
+    pipelineYaml?: string;
+    questions?: string[];
+    run?: { projectId: string; jobId: string; executionId: string; status?: string };
+  };
   selectedDatasetId?: string;
   /** Columns of the selected dataset (from its schema), offered as {placeholders} in Step 4. */
   selectedDatasetColumns?: string[];
@@ -205,7 +212,9 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
             : wizardData.trainingConfig,
         etl_pipeline: wizardData.etlPipeline,
         data_source: {
-          type: wizardData.dataSourceType,
+          // 'new' = an ETL run of the data engineer agent: its output dataset is the source
+          type: wizardData.dataSourceType === 'new' ? 'dataset' : wizardData.dataSourceType,
+          etl_run: wizardData.etlDraft?.run,
           dataset_id: wizardData.selectedDatasetId,
           dataset_path: wizardData.selectedDatasetPath,
           external: wizardData.externalDataSource,

@@ -119,6 +119,19 @@ export const listCloudCredentials = (provider: string) =>
 export const resolvePlannerProfile = () =>
   call<{ id: number }>('GET', '/api/agentic/designer-profile?name=webrobot-finetune-planner');
 
+// The data engineer agent (system profile `webrobot-pipeline-designer`, the same as the Pipeline Designer's
+// "Propose"): designs and validates an ETL pipeline against the live stage catalogue.
+export const resolveDataEngineerProfile = () =>
+  call<{ id: number }>('GET', '/api/agentic/designer-profile?name=webrobot-pipeline-designer');
+
+// ── New data: run the approved ETL pipeline, then train on its output dataset ──
+export interface EtlRun { projectId: string; jobId: string; executionId: string; pipelineName?: string; status?: string }
+export const createAndRunEtl = (name: string, pipelineYaml: string) =>
+  call<EtlRun>('POST', '/api/fine-tuning/etl', { name, pipelineYaml });
+export const getEtlRun = (r: EtlRun) =>
+  call<{ status: string; message?: string | null; dataset?: { id: string; name?: string; storagePath?: string; columns: string[] } }>(
+    'GET', `/api/fine-tuning/etl?projectId=${encodeURIComponent(r.projectId)}&jobId=${encodeURIComponent(r.jobId)}&executionId=${encodeURIComponent(r.executionId)}`);
+
 export const startAgentRun = (profileId: number, inputs: Record<string, string>) =>
   call<{ executionId: string; [k: string]: unknown }>('POST', '/api/agentic/start', { profileId, inputs });
 
