@@ -112,6 +112,19 @@ export const listTogetherAiCredentials = () =>
 export const listCloudCredentials = (provider: string) =>
   call<any>('GET', `/api/cloud-credentials?provider=${encodeURIComponent(provider)}`).then(asArray);
 
+// ── Planning agent ───────────────────────────────────────────────────────────
+// The wizard's agentic assistant is the platform profile `webrobot-finetune-planner` (agent_sdk + read-only MCP
+// tools on the org's datasets). The host resolves its id and runs it with the user's credentials.
+
+export const resolvePlannerProfile = () =>
+  call<{ id: number }>('GET', '/api/agentic/designer-profile?name=webrobot-finetune-planner');
+
+export const startAgentRun = (profileId: number, inputs: Record<string, string>) =>
+  call<{ executionId: string; [k: string]: unknown }>('POST', '/api/agentic/start', { profileId, inputs });
+
+export const getAgentRun = (executionId: string) =>
+  call<any>('GET', `/api/agentic/${encodeURIComponent(executionId)}`);
+
 // ── Hugging Face (Step 7) ────────────────────────────────────────────────────
 
 export interface HfTokenValidation {

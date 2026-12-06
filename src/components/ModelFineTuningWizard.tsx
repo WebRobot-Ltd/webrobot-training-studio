@@ -20,6 +20,7 @@ import { Step6AIProvider } from './steps/Step6AIProvider';
 import { Step7HuggingFace } from './steps/Step7HuggingFace';
 import { Step8Review } from './steps/Step8Review';
 import { createFineTuningJob } from '../client';
+import { PlanAssistant } from './PlanAssistant';
 
 export interface FineTuningWizardData {
   // Step 1: Model Selection
@@ -256,6 +257,8 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
           Create a complete fine-tuning pipeline from data preparation to model publishing
         </p>
       </div>
+
+      <PlanAssistant data={wizardData} onApply={updateWizardData} />
 
       <WizardProgress
         currentStep={currentStep}

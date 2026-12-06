@@ -17,6 +17,8 @@ export type { FineTuningWizardData, ModelFineTuningWizardProps } from './compone
 export { WizardProgress } from './components/WizardProgress';
 export { WizardNavigation } from './components/WizardNavigation';
 export { Button } from './components/Button';
+export { PlanAssistant, extractPlan, planToWizard } from './components/PlanAssistant';
+export type { FineTuningPlan } from './components/PlanAssistant';
 
 export { Step1ModelSelection } from './components/steps/Step1ModelSelection';
 export { Step2DataSource } from './components/steps/Step2DataSource';
