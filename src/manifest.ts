@@ -12,11 +12,15 @@ import type { FineTuningWizardData } from './components/ModelFineTuningWizard';
  * GPUs tried in order when the chosen one is out of stock (Jersey waits, then tries the next): the chosen one
  * first, then cheap ones with AT LEAST its memory, so the training that fits on the chosen one still fits.
  */
-const GPU_FALLBACK: Array<{ id: string; vram: number }> = [
-  { id: 'NVIDIA RTX A5000', vram: 24 },
-  { id: 'NVIDIA RTX 4000 Ada Generation', vram: 20 },
-  { id: 'NVIDIA RTX A4000', vram: 16 },
-  { id: 'NVIDIA RTX 2000 Ada Generation', vram: 16 },
+// Secure-cloud $/h. RunPod stock changes by the minute (the CUDA 13 image narrows it further): the manifest lists
+// the chosen GPU first, then every GPU with at least its memory, cheapest first. The ceiling counts the dearest.
+const GPU_FALLBACK: Array<{ id: string; vram: number; usd: number }> = [
+  { id: 'NVIDIA RTX 2000 Ada Generation', vram: 16, usd: 0.24 },
+  { id: 'NVIDIA RTX A4000', vram: 16, usd: 0.25 },
+  { id: 'NVIDIA RTX A5000', vram: 24, usd: 0.27 },
+  { id: 'NVIDIA RTX 4000 Ada Generation', vram: 20, usd: 0.28 },
+  { id: 'NVIDIA GeForce RTX 3090', vram: 24, usd: 0.5 },
+  { id: 'NVIDIA GeForce RTX 4090', vram: 24, usd: 0.89 },
 ];
 
 export class ManifestError extends Error {}
@@ -85,11 +89,11 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
   L.push(`    epochs: ${tc.epochs}`, `    learningRate: ${tc.learningRate}`, `    batchSize: ${tc.batchSize}`);
   if (tc.maxExamples) L.push(`    maxExamples: ${tc.maxExamples}`);
 
-  const rp = d.aiProvider.runpod || { gpuType: GPU_FALLBACK[0].id, hours: 1, evaluate: true };
+  const rp = d.aiProvider.runpod || { gpuType: 'NVIDIA RTX A5000', hours: 1, evaluate: true };
   const chosen = GPU_FALLBACK.find((g) => g.id === rp.gpuType);
   // a GPU outside the cheap list (A40, A100, H100…) was chosen for its memory: no substitutes
   const gpus = chosen
-    ? [chosen.id, ...GPU_FALLBACK.filter((g) => g.id !== chosen.id && g.vram >= chosen.vram).map((g) => g.id)]
+    ? [chosen.id, ...GPU_FALLBACK.filter((g) => g.id !== chosen.id && g.vram >= chosen.vram).sort((a, b) => a.usd - b.usd).map((g) => g.id)]
     : [rp.gpuType];
   L.push('  compute:', '    engine: runpod');
   // no credential: on a SaaS (credit) plan the platform pays and charges credits; BYOC orgs must name theirs
