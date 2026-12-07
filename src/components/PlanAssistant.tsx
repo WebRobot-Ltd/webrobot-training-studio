@@ -6,6 +6,7 @@
 // the person reviews each step and submits, and the spend is confirmed on the job page.
 
 import { useEffect, useState } from 'react';
+import { BASE_MODELS, kindOf } from '../models';
 import { getAgentRun, listDatasets, resolvePlannerProfile, startAgentRun } from '../client';
 import type { FineTuningWizardData } from './ModelFineTuningWizard';
 
@@ -64,9 +65,8 @@ export async function planToWizard(plan: FineTuningPlan, current: FineTuningWiza
   if (plan.modelDescription) u.modelDescription = plan.modelDescription;
   if (plan.modelType) u.modelType = plan.modelType;
   if (plan.baseModel) {
-    const known = ['Qwen/Qwen3-0.6B', 'Qwen/Qwen3-4B-Instruct-2507', 'Qwen/Qwen3-8B', 'mistralai/Mistral-7B-Instruct-v0.3',
-      'meta-llama/Llama-3.1-8B-Instruct', 'microsoft/Phi-3.5-mini-instruct', 'BAAI/bge-base-en-v1.5'];
-    if (known.includes(plan.baseModel)) u.baseModel = plan.baseModel;
+    const known = BASE_MODELS.map((m) => m.id);
+    if (known.includes(plan.baseModel)) { u.baseModel = plan.baseModel; u.modelType = kindOf(plan.baseModel) || u.modelType; }
     else { u.baseModel = 'custom'; u.customBaseModel = plan.baseModel; }
   }
   if (plan.datasetId == null && plan.etlGoal) {

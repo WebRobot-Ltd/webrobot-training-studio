@@ -84,7 +84,10 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
   if (tc.validationSplit > 0 && tc.validationSplit < 1) L.push(`    validation: ${tc.validationSplit}`);
 
   const method = tc.method || 'lora';
-  L.push('  model:', `    base: ${q(base)}`, `    method: ${method}`);
+  L.push('  model:', `    base: ${q(base)}`);
+  // text models are the default; image and music models are named so the platform picks the right trainer
+  if (d.modelType === 'image' || d.modelType === 'music' || d.modelType === 'embedding') L.push(`    type: ${d.modelType}`);
+  L.push(`    method: ${method}`);
   if (method !== 'full') L.push(`    r: ${tc.loraR ?? 16}`, `    alpha: ${tc.loraAlpha ?? 32}`);
   L.push(`    epochs: ${tc.epochs}`, `    learningRate: ${tc.learningRate}`, `    batchSize: ${tc.batchSize}`);
   if (tc.maxExamples) L.push(`    maxExamples: ${tc.maxExamples}`);

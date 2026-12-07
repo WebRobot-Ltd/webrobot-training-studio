@@ -28,7 +28,7 @@ export interface FineTuningWizardData {
   baseModel: string;
   /** Hugging Face id typed when baseModel === 'custom'. */
   customBaseModel?: string;
-  modelType: 'llm' | 'embedding' | 'classification' | 'custom';
+  modelType: 'llm' | 'image' | 'music' | 'embedding' | 'classification' | 'custom';
   modelName: string;
   modelDescription: string;
 
