@@ -153,6 +153,34 @@ export interface HfTokenValidation {
 export const validateHfToken = (token: string) =>
   callRaw<HfTokenValidation>('POST', '/api/fine-tuning/hf/validate-token', { token });
 
+// ── FineTuning manifest (RunPod engine) ──────────────────────────────────────
+// The wizard writes a `kind: FineTuning` manifest (see manifest.ts); the host forwards it to the WebRobot
+// Manifest API. Validate = dry run: cost ceiling, who pays, warnings. Apply = saved (not started).
+
+export interface FineTuningManifestResult {
+  dryRun: boolean;
+  applied: Array<{
+    kind: string;
+    name: string;
+    id?: number;
+    status?: string;
+    ceilingUsd?: number;
+    ceilingCredits?: number;
+    /** 'platform' = SaaS, charged in credits; 'tenant' = the organization's own RunPod key (BYOC) */
+    payer?: 'platform' | 'tenant';
+    warnings?: string[];
+  }>;
+  errors: string[];
+}
+
+export const validateFineTuningManifest = (yaml: string) =>
+  call<FineTuningManifestResult>('POST', '/api/fine-tuning/manifest', { yaml, dryRun: true });
+export const applyFineTuningManifest = (yaml: string) =>
+  call<FineTuningManifestResult>('POST', '/api/fine-tuning/manifest', { yaml, dryRun: false });
+/** Starts an applied FineTuning (spends money: only after the user confirmed the ceiling). */
+export const startFineTuning = (id: number | string) =>
+  call<any>('POST', `/api/fine-tuning/jobs/${encodeURIComponent(String(id))}/trigger`, {});
+
 // ── Submit (Step 8) ──────────────────────────────────────────────────────────
 
 // Submit the fine-tuning job. The wizard maps its camelCase state to this snake_case payload;

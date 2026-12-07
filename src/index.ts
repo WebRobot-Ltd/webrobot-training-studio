@@ -10,6 +10,7 @@
  * <ModelFineTuningWizard />.
  */
 export * from './client';
+export * from './manifest';
 
 export { default as ModelFineTuningWizard } from './components/ModelFineTuningWizard';
 export type { FineTuningWizardData, ModelFineTuningWizardProps } from './components/ModelFineTuningWizard';

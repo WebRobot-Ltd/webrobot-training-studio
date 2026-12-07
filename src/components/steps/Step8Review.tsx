@@ -1,13 +1,97 @@
 'use client';
 
+import { useEffect, useMemo, useState } from 'react';
 import { FineTuningWizardData } from '../ModelFineTuningWizard';
+import { validateFineTuningManifest, FineTuningManifestResult } from '../../client';
+import { toFineTuningManifest, usesFineTuningManifest } from '../../manifest';
 
 interface Step8ReviewProps {
   data: FineTuningWizardData;
   onSubmit: () => void;
+  ceilingAccepted?: boolean;
+  onCeilingAccepted?: (v: boolean) => void;
 }
 
-export function Step8Review({ data, onSubmit }: Step8ReviewProps) {
+/**
+ * RunPod engine: the plan as a `kind: FineTuning` manifest, dry-run against the Manifest API — cost ceiling,
+ * who pays (SaaS credits or the organization's RunPod key), warnings — and the user's acceptance of the ceiling.
+ */
+function ManifestPreview({ data, accepted, onAccepted }: { data: FineTuningWizardData; accepted: boolean; onAccepted: (v: boolean) => void }) {
+  const built = useMemo(() => {
+    try {
+      return { yaml: toFineTuningManifest(data), error: null as string | null };
+    } catch (e: any) {
+      return { yaml: '', error: e?.message || String(e) };
+    }
+  }, [data]);
+  const [check, setCheck] = useState<{ loading: boolean; result?: FineTuningManifestResult; error?: string }>({ loading: false });
+
+  useEffect(() => {
+    if (!built.yaml) return;
+    let live = true;
+    setCheck({ loading: true });
+    validateFineTuningManifest(built.yaml)
+      .then((result) => live && setCheck({ loading: false, result }))
+      .catch((e) => live && setCheck({ loading: false, error: e?.message || String(e) }));
+    return () => { live = false; };
+  }, [built.yaml]);
+
+  const ft = check.result?.applied?.find((a) => a.kind === 'FineTuning');
+  const errors = [...(built.error ? [built.error] : []), ...(check.error ? [check.error] : []), ...(check.result?.errors || [])];
+  const ok = !!ft && errors.length === 0;
+
+  return (
+    <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+      <h3 className="font-semibold text-gray-900">FineTuning manifest</h3>
+      <p className="text-sm text-gray-600">
+        WebRobot runs this plan: training examples from the data, training on a RunPod GPU, evaluation of the base model
+        against the adapter. The same document can be applied with the CLI or by Claude Code (manifestApply).
+      </p>
+      {built.yaml && (
+        <pre className="text-xs bg-white border border-gray-200 rounded p-3 overflow-x-auto whitespace-pre">{built.yaml}</pre>
+      )}
+      {check.loading && <div className="text-sm text-gray-500">Checking the plan…</div>}
+      {errors.length > 0 && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-800 space-y-1">
+          {errors.map((e, i) => <div key={i}>{e}</div>)}
+        </div>
+      )}
+      {ft?.warnings?.length ? (
+        <div className="p-3 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800 space-y-1">
+          {ft.warnings.map((w, i) => <div key={i}>{w}</div>)}
+        </div>
+      ) : null}
+      {ok && (
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-gray-600">Who pays:</span>
+            <span className="font-medium">
+              {ft!.payer === 'platform' ? 'WebRobot credits (GPU time metered)' : 'your RunPod account (your credential)'}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-600">Maximum cost:</span>
+            <span className="font-medium">
+              {ft!.payer === 'platform' && ft!.ceilingCredits != null
+                ? `${ft!.ceilingCredits} credits`
+                : ft!.ceilingUsd != null ? `$${ft!.ceilingUsd.toFixed(2)} on RunPod` : 'unknown'}
+            </span>
+          </div>
+          <label className="flex items-start gap-2 pt-2">
+            <input type="checkbox" checked={accepted} onChange={(e) => onAccepted(e.target.checked)} className="mt-1" />
+            <span>
+              I accept this maximum cost. Pods are billed for the time they actually run and are stopped at the hour
+              cap of each step.
+            </span>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeilingAccepted = () => {} }: Step8ReviewProps) {
+  const manifest = usesFineTuningManifest(data);
   return (
     <div className="space-y-6">
       <div>
@@ -168,7 +252,15 @@ export function Step8Review({ data, onSubmit }: Step8ReviewProps) {
           </div>
         )}
 
-        <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+        {manifest && <ManifestPreview data={data} accepted={ceilingAccepted} onAccepted={onCeilingAccepted} />}
+        {manifest && data.huggingFace.enabled && (
+          <div className="p-3 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800">
+            Publishing to Hugging Face is not available yet for RunPod runs: the adapter is saved in your WebRobot
+            storage (its path is shown on the fine-tuning page).
+          </div>
+        )}
+
+        {!manifest && <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
           <h4 className="font-semibold text-green-800 mb-2">What will be generated:</h4>
           <ul className="text-sm text-green-700 space-y-1 list-disc list-inside">
             <li>Complete ETL pipeline YAML for training set preparation</li>
@@ -179,7 +271,7 @@ export function Step8Review({ data, onSubmit }: Step8ReviewProps) {
             )}
             <li>Project and agent setup for automated fine-tuning workflow</li>
           </ul>
-        </div>
+        </div>}
       </div>
     </div>
   );

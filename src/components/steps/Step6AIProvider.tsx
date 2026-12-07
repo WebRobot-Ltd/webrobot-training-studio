@@ -85,7 +85,7 @@ export function Step6AIProvider({ data, onUpdate }: Step6AIProviderProps) {
           >
             <option value="togetherai">TogetherAI (Recommended — managed fine-tune)</option>
             <option value="openai">OpenAI (managed fine-tune)</option>
-            <option value="runpod">RunPod (GPU pod on your RunPod key: LoRA / QLoRA on open-weight models)</option>
+            <option value="runpod">RunPod GPU pod: LoRA / QLoRA on open-weight models (WebRobot credits or your RunPod key)</option>
             <option value="anthropic" disabled>Anthropic (no public fine-tune API)</option>
           </select>
         </div>
@@ -104,7 +104,7 @@ export function Step6AIProvider({ data, onUpdate }: Step6AIProviderProps) {
                   onChange={(e) => setRp({ credentialId: e.target.value ? Number(e.target.value) : undefined })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                 >
-                  <option value="">First active RunPod credential</option>
+                  <option value="">None: WebRobot credits pay (SaaS plan). BYOC plans must pick one</option>
                   {runpodCreds.map((c) => (
                     <option key={c.id} value={c.id}>{c.name || c.attributes?.name || `Credential ${c.id}`}</option>
                   ))}

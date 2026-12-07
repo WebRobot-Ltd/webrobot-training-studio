@@ -19,7 +19,8 @@ import { Step5TrainingConfig } from './steps/Step5TrainingConfig';
 import { Step6AIProvider } from './steps/Step6AIProvider';
 import { Step7HuggingFace } from './steps/Step7HuggingFace';
 import { Step8Review } from './steps/Step8Review';
-import { createFineTuningJob } from '../client';
+import { createFineTuningJob, applyFineTuningManifest, startFineTuning } from '../client';
+import { toFineTuningManifest, usesFineTuningManifest } from '../manifest';
 import { PlanAssistant } from './PlanAssistant';
 
 export interface FineTuningWizardData {
@@ -137,6 +138,8 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** RunPod engine: the user accepted the cost ceiling shown in Step 8 (starting spends money). */
+  const [ceilingAccepted, setCeilingAccepted] = useState(false);
   const [wizardData, setWizardData] = useState<FineTuningWizardData>({
     baseModel: '',
     modelType: 'llm',
@@ -173,6 +176,7 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
 
   const updateWizardData = (updates: Partial<FineTuningWizardData>) => {
     setWizardData((prev) => ({ ...prev, ...updates }));
+    setCeilingAccepted(false);   // a changed plan has a different cost: accept it again
   };
 
   const handleNext = () => {
@@ -193,10 +197,32 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
     }
   };
 
+  // RunPod engine: the plan becomes a `kind: FineTuning` manifest, applied and then started; Jersey runs the
+  // chain (ETL output → examples → training → evaluation) and keeps the fine_tuning_jobs row up to date.
+  const submitManifest = async () => {
+    if (!ceilingAccepted) throw new Error('Accept the cost ceiling in Step 8 first.');
+    const res = await applyFineTuningManifest(toFineTuningManifest(wizardData));
+    const ft = res.applied?.find((a) => a.kind === 'FineTuning');
+    if (res.errors?.length || !ft?.id) throw new Error(res.errors?.join('; ') || 'The FineTuning was not saved');
+    try {
+      await startFineTuning(ft.id);
+    } catch (e: any) {
+      // saved but not started (e.g. not enough credits): it can be started later from its page
+      throw new Error(`Saved as fine-tuning ${ft.id} but not started: ${e?.message || e}`);
+    }
+    return { id: String(ft.id) };
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     setSubmitError(null);
     try {
+      if (usesFineTuningManifest(wizardData)) {
+        const job = await submitManifest();
+        if (onJobCreated) onJobCreated(job);
+        else if (typeof window !== 'undefined') window.location.assign(`/dashboard/models/fine-tuning/${job.id}`);
+        return;
+      }
       // Map the wizard's camelCase shape to the API's snake_case contract. The HF token is
       // forwarded but never persisted — the route uses it once for whoami + createRepo, then
       // drops it.
@@ -252,7 +278,14 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
       case 7:
         return <Step7HuggingFace data={wizardData} onUpdate={updateWizardData} />;
       case 8:
-        return <Step8Review data={wizardData} onSubmit={handleSubmit} />;
+        return (
+          <Step8Review
+            data={wizardData}
+            onSubmit={handleSubmit}
+            ceilingAccepted={ceilingAccepted}
+            onCeilingAccepted={setCeilingAccepted}
+          />
+        );
       default:
         return null;
     }
