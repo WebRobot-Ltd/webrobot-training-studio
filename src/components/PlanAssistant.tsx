@@ -15,6 +15,7 @@ const EXAMPLES = [
   'A small model that classifies public tenders into sectors, from the tenders we collected',
   'Teach a model to summarize our news articles in two sentences in Italian',
   'Extract venue, city and date from event descriptions as JSON',
+  'A music model that writes in the style of Mozart, from the public-domain recordings we collected',
 ];
 
 export interface FineTuningPlan {
@@ -28,6 +29,8 @@ export interface FineTuningPlan {
   prepare?: {
     promptTemplate?: string; responseTemplate?: string; systemPrompt?: string;
     teacherModel?: string; teacherInstruction?: string; maxRows?: number | null;
+    /** Music: promptTemplate is the caption of each clip; the audio column, clip length and listening prompts. */
+    audioColumn?: string; clipSeconds?: number; listenPrompts?: string[];
   };
   training?: {
     method?: 'full' | 'lora' | 'qlora'; loraR?: number; loraAlpha?: number; epochs?: number;
@@ -96,6 +99,9 @@ export async function planToWizard(plan: FineTuningPlan, current: FineTuningWiza
         teacherModel: plan.prepare.responseTemplate ? '' : (plan.prepare.teacherModel || ''),
         teacherInstruction: plan.prepare.teacherInstruction || '',
         maxRows: plan.prepare.maxRows ?? undefined,
+        ...(plan.prepare.audioColumn ? { audioColumn: plan.prepare.audioColumn } : {}),
+        ...(plan.prepare.clipSeconds ? { clipSeconds: plan.prepare.clipSeconds } : {}),
+        ...(Array.isArray(plan.prepare.listenPrompts) ? { listenPrompts: plan.prepare.listenPrompts.join('\n') } : {}),
       },
     };
   }

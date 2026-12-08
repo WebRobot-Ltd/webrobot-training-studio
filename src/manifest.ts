@@ -64,33 +64,49 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
     L.push(`    dataset: ${Number(d.selectedDatasetId) || q(d.selectedDatasetId)}`);
   }
 
-  // examples: one per row, from {column} templates or written by a teacher model
   const p = d.etlPipeline.prepare;
-  if (!p?.enabled || !p.promptTemplate?.trim()) {
-    throw new ManifestError('Describe the training examples (Step 4): a prompt template with {column} placeholders.');
-  }
-  L.push('  examples:', `    prompt: ${q(p.promptTemplate)}`);
-  if (p.responseTemplate?.trim()) {
-    L.push(`    response: ${q(p.responseTemplate)}`);
-  } else if (p.teacherModel?.trim()) {
-    L.push('    teacher:', `      model: ${q(p.teacherModel.trim())}`);
-    if (p.teacherInstruction?.trim()) L.push(`      instruction: ${q(p.teacherInstruction.trim())}`);
-  } else {
-    throw new ManifestError('Step 4: give a response template or a teacher model that writes the answers.');
-  }
-  if (p.systemPrompt?.trim()) L.push(`    system: ${q(p.systemPrompt.trim())}`);
-  if (p.maxRows) L.push(`    maxRows: ${p.maxRows}`);
   const tc = d.trainingConfig;
-  if (tc.validationSplit > 0 && tc.validationSplit < 1) L.push(`    validation: ${tc.validationSplit}`);
+  if (d.modelType === 'music') {
+    // music: one audio clip per row (the file stored by downloadMedia) with a caption; LoRA on ACE-Step
+    if (!p?.enabled || !p.promptTemplate?.trim()) {
+      throw new ManifestError('Describe each clip (Step 4): a caption template with {column} placeholders.');
+    }
+    L.push('  examples:', `    audio: ${q(p.audioColumn || 'media_path')}`, `    caption: ${q(p.promptTemplate)}`);
+    L.push(`    clipSeconds: ${p.clipSeconds ?? 60}`);
+    if (p.maxRows) L.push(`    maxRows: ${p.maxRows}`);
+    const prompts = (p.listenPrompts || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12);
+    if (prompts.length) L.push('    prompts:', ...prompts.map((x) => `      - ${q(x)}`));
+    L.push('  model:', `    base: ${q(base)}`, '    type: music', '    method: lora');
+    L.push(`    r: ${tc.loraR && tc.loraR >= 16 ? tc.loraR : 64}`);
+    // the text defaults (a few epochs over thousands of examples) do not fit a few dozen clips
+    L.push(`    epochs: ${tc.epochs >= 10 ? tc.epochs : 100}`);
+  } else {
+    // examples: one per row, from {column} templates or written by a teacher model
+    if (!p?.enabled || !p.promptTemplate?.trim()) {
+      throw new ManifestError('Describe the training examples (Step 4): a prompt template with {column} placeholders.');
+    }
+    L.push('  examples:', `    prompt: ${q(p.promptTemplate)}`);
+    if (p.responseTemplate?.trim()) {
+      L.push(`    response: ${q(p.responseTemplate)}`);
+    } else if (p.teacherModel?.trim()) {
+      L.push('    teacher:', `      model: ${q(p.teacherModel.trim())}`);
+      if (p.teacherInstruction?.trim()) L.push(`      instruction: ${q(p.teacherInstruction.trim())}`);
+    } else {
+      throw new ManifestError('Step 4: give a response template or a teacher model that writes the answers.');
+    }
+    if (p.systemPrompt?.trim()) L.push(`    system: ${q(p.systemPrompt.trim())}`);
+    if (p.maxRows) L.push(`    maxRows: ${p.maxRows}`);
+    if (tc.validationSplit > 0 && tc.validationSplit < 1) L.push(`    validation: ${tc.validationSplit}`);
 
-  const method = tc.method || 'lora';
-  L.push('  model:', `    base: ${q(base)}`);
-  // text models are the default; image and music models are named so the platform picks the right trainer
-  if (d.modelType === 'image' || d.modelType === 'music' || d.modelType === 'embedding') L.push(`    type: ${d.modelType}`);
-  L.push(`    method: ${method}`);
-  if (method !== 'full') L.push(`    r: ${tc.loraR ?? 16}`, `    alpha: ${tc.loraAlpha ?? 32}`);
-  L.push(`    epochs: ${tc.epochs}`, `    learningRate: ${tc.learningRate}`, `    batchSize: ${tc.batchSize}`);
-  if (tc.maxExamples) L.push(`    maxExamples: ${tc.maxExamples}`);
+    const method = tc.method || 'lora';
+    L.push('  model:', `    base: ${q(base)}`);
+    // text models are the default; image and embedding models are named so the platform says they are not ready
+    if (d.modelType === 'image' || d.modelType === 'embedding') L.push(`    type: ${d.modelType}`);
+    L.push(`    method: ${method}`);
+    if (method !== 'full') L.push(`    r: ${tc.loraR ?? 16}`, `    alpha: ${tc.loraAlpha ?? 32}`);
+    L.push(`    epochs: ${tc.epochs}`, `    learningRate: ${tc.learningRate}`, `    batchSize: ${tc.batchSize}`);
+    if (tc.maxExamples) L.push(`    maxExamples: ${tc.maxExamples}`);
+  }
 
   const rp = d.aiProvider.runpod || { gpuType: 'NVIDIA RTX A5000', hours: 1, evaluate: true };
   const chosen = GPU_FALLBACK.find((g) => g.id === rp.gpuType);

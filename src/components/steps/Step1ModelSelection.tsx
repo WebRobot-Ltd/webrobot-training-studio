@@ -77,6 +77,19 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
             ))}
             <option value="custom">Other model (Hugging Face id)</option>
           </select>
+          {picked?.notTrainable && kindInfo.trainable && (
+            <p className="mt-1 text-xs text-amber-700">
+              This model can be planned but not trained yet on the RunPod engine: pick{' '}
+              {models.filter((m) => !m.notTrainable).map((m) => m.name.split(' (')[0]).join(', ')} to run it.
+            </p>
+          )}
+          {data.modelType === 'music' && !picked?.notTrainable && (
+            <p className="mt-1 text-xs text-gray-500">
+              Music: the dataset needs a column with the audio files (the ETL stage downloadMedia stores them in the
+              organization's storage) and a caption for each piece. Train only on music you may use: public domain,
+              CC0 or CC-BY recordings, or your own.
+            </p>
+          )}
           {picked && (picked.gated || picked.nonCommercial) && (
             <p className="mt-1 text-xs text-gray-500">
               {picked.gated && 'Gated weights: accept the licence on Hugging Face and add an HF token. '}

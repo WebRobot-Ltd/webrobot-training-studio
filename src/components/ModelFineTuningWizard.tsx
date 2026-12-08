@@ -77,6 +77,10 @@ export interface FineTuningWizardData {
       teacherModel?: string;
       teacherInstruction?: string;
       maxRows?: number;
+      /** Music models: the column with the audio file (downloadMedia's media_path), the clip length, listening prompts. */
+      audioColumn?: string;
+      clipSeconds?: number;
+      listenPrompts?: string;
     };
   };
 

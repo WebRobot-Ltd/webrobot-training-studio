@@ -13,12 +13,14 @@ export interface BaseModel {
   gated?: boolean;
   /** The licence forbids commercial use. */
   nonCommercial?: boolean;
+  /** Listed for planning, but the RunPod engine has no trainer for it yet (its kind may have one). */
+  notTrainable?: boolean;
 }
 
 export const MODEL_KINDS: Array<{ kind: ModelKind; label: string; desc: string; trainable: boolean }> = [
   { kind: 'llm', label: 'Text', desc: 'Language models: briefs, answers, extraction', trainable: true },
   { kind: 'image', label: 'Image', desc: 'Text-to-image: a style, a product, a subject', trainable: false },
-  { kind: 'music', label: 'Music', desc: 'Text-to-music: a genre, instruments, a sound', trainable: false },
+  { kind: 'music', label: 'Music', desc: 'Text-to-music: a composer, a genre, instruments', trainable: true },
   { kind: 'embedding', label: 'Embedding', desc: 'Vectors for search and RAG', trainable: false },
 ];
 
@@ -35,9 +37,9 @@ export const BASE_MODELS: BaseModel[] = [
   { id: 'black-forest-labs/FLUX.1-schnell', name: 'FLUX.1 schnell', kind: 'image', license: 'Apache-2.0', gated: true },
   { id: 'stabilityai/stable-diffusion-3.5-medium', name: 'Stable Diffusion 3.5 medium', kind: 'image', license: 'Stability Community', gated: true },
 
-  { id: 'ACE-Music/Ace-Step1.5', name: 'ACE-Step 1.5 (songs with vocals)', kind: 'music', license: 'MIT' },
-  { id: 'stabilityai/stable-audio-open-1.0', name: 'Stable Audio Open 1.0', kind: 'music', license: 'Stability Community', gated: true },
-  { id: 'facebook/musicgen-small', name: 'MusicGen small', kind: 'music', license: 'CC-BY-NC-4.0', nonCommercial: true },
+  { id: 'ACE-Music/Ace-Step1.5', name: 'ACE-Step 1.5 (instrumental and songs, LoRA on 24 GB)', kind: 'music', license: 'MIT' },
+  { id: 'stabilityai/stable-audio-open-1.0', name: 'Stable Audio Open 1.0', kind: 'music', license: 'Stability Community', gated: true, notTrainable: true },
+  { id: 'facebook/musicgen-small', name: 'MusicGen small', kind: 'music', license: 'CC-BY-NC-4.0', nonCommercial: true, notTrainable: true },
 
   { id: 'BAAI/bge-base-en-v1.5', name: 'BGE base (English)', kind: 'embedding', license: 'MIT' },
   { id: 'BAAI/bge-m3', name: 'BGE-M3 (multilingual)', kind: 'embedding', license: 'MIT' },
