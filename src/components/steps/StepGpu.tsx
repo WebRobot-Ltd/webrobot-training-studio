@@ -84,7 +84,11 @@ export function StepGpu({ data, onUpdate }: StepGpuProps) {
         </select>
         {noKey && (
           <p className="mt-2 text-sm text-amber-700">
-            On your plan the GPU is paid on your own RunPod account: add your RunPod API key in Cloud Credentials.
+            On your plan the GPU is paid on your own RunPod account, so your RunPod key is needed first.{' '}
+            <a href="/dashboard/cloud-credentials?tour=runpod" target="_blank" rel="noopener" className="font-medium underline">
+              Connect RunPod step by step
+            </a>
+            , then come back to this tab.
           </p>
         )}
       </div>
