@@ -86,6 +86,8 @@ export interface GpuOptions {
     vramGb: number;
     dedicatedUsdHour: number | null;
     serverlessUsdHour: number | null;
+    /** RunPod's stock now for a dedicated GPU: HIGH, MEDIUM, LOW or NONE. */
+    dedicatedStock?: string | null;
     dedicatedCreditsHour?: number | null;
     serverlessCreditsHour?: number | null;
     training?: boolean;

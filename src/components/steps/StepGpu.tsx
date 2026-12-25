@@ -56,13 +56,14 @@ export function StepGpu({ data, onUpdate }: StepGpuProps) {
   const inCredits = options?.payer === 'platform';
   const current = (options?.gpus || []).filter((g) => g.training && g.dedicatedUsdHour);
   const list = current.length
-    ? current.map((g) => ({ id: g.id, label: g.name, vram: g.vramGb, usd: g.dedicatedUsdHour as number, credits: g.dedicatedCreditsHour ?? null }))
-    : RUNPOD_GPUS.map((g) => ({ ...g, credits: null as number | null }));
+    ? current.map((g) => ({ id: g.id, label: g.name, vram: g.vramGb, usd: g.dedicatedUsdHour as number, credits: g.dedicatedCreditsHour ?? null, stock: g.dedicatedStock ?? null }))
+    : RUNPOD_GPUS.map((g) => ({ ...g, credits: null as number | null, stock: null as string | null }));
   const gpu = list.find((g) => g.id === rp.gpuType);
   const price = (usd: number, credits: number | null, hours = 1) =>
     inCredits && credits != null ? `${Math.ceil(credits * hours).toLocaleString('en-US')} credits` : `$${(usd * hours).toFixed(2)}`;
   const model = data.baseModel === 'custom' ? data.customBaseModel || '' : data.baseModel;
   const needed = vramNeeded(model, data.trainingConfig.method);
+  const alternative = list.filter((g) => g.stock && g.stock !== 'NONE' && (needed == null || g.vram >= needed)).sort((a, b) => a.usd - b.usd)[0];
   const noKey = options?.payer === 'tenant' && options.credentialId == null;
 
   return (
@@ -105,10 +106,15 @@ export function StepGpu({ data, onUpdate }: StepGpuProps) {
             {!gpu && <option value={rp.gpuType}>{rp.gpuType} (price not available)</option>}
             {list.map((g) => (
               <option key={g.id} value={g.id}>
-                {`${g.label} · ${g.vram} GB · ${price(g.usd, g.credits)}/hour${needed != null && g.vram < needed ? ' · may be too small' : ''}`}
+                {`${g.label} · ${g.vram} GB · ${price(g.usd, g.credits)}/hour${needed != null && g.vram < needed ? ' · may be too small' : ''}${g.stock === 'NONE' ? ' · none free now' : g.stock === 'LOW' ? ' · few free' : ''}`}
               </option>
             ))}
           </select>
+          {gpu?.stock === 'NONE' && (
+            <p className="mt-1 text-xs text-amber-700">
+              {`None of these is free right now: the training would wait up to 30 minutes for one.${alternative ? ` Free now: ${alternative.label}, ${price(alternative.usd, alternative.credits)} per hour.` : ''}`}
+            </p>
+          )}
           {needed != null && (
             <p className="mt-1 text-xs text-gray-500">
               {`This model with ${(data.trainingConfig.method || 'lora') === 'full' ? 'full training' : (data.trainingConfig.method || 'lora') === 'qlora' ? 'QLoRA' : 'LoRA'} needs about ${needed} GB of GPU memory.`}
