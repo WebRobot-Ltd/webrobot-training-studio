@@ -18,9 +18,10 @@ export interface BaseModel {
 }
 
 export const MODEL_KINDS: Array<{ kind: ModelKind; label: string; desc: string; trainable: boolean }> = [
-  { kind: 'llm', label: 'Text', desc: 'Language models: briefs, answers, extraction', trainable: true },
+  // The wizard trains language models (full, LoRA, QLoRA); the other kinds are shown as in progress.
+  { kind: 'llm', label: 'Language model', desc: 'Classify, extract, summarise, answer in your format', trainable: true },
   { kind: 'image', label: 'Image', desc: 'Text-to-image: a style, a product, a subject', trainable: false },
-  { kind: 'music', label: 'Music', desc: 'Text-to-music: a composer, a genre, instruments', trainable: true },
+  { kind: 'music', label: 'Music', desc: 'Text-to-music: a composer, a genre, instruments', trainable: false },
   { kind: 'embedding', label: 'Embedding', desc: 'Vectors for search and RAG', trainable: false },
 ];
 

@@ -1,23 +1,20 @@
 # webrobot-training-studio
 
-The **WebRobot fine-tuning wizard** as a host-agnostic React component: an 8-step wizard to
-fine-tune a small model on your data — either an existing dataset or one generated via an ETL
-pipeline. Extracted from the WebRobot dashboard so the same wizard can be embedded elsewhere
+The **WebRobot fine-tuning wizard** as a host-agnostic React component: six steps to fine-tune an
+open-weight **language model** (full, LoRA or QLoRA) on your data, either an existing dataset or one
+collected by an ETL pipeline. Extracted from the WebRobot dashboard so the same wizard can be embedded elsewhere
 (for example a WordPress plugin), the same way as
 [`webrobot-agentic-studio`](https://github.com/WebRobot-Ltd/webrobot-agentic-studio).
 
 ## What it does
 
-Walk through the full fine-tuning plan and submit it as a job:
-
-1. **Model** — pick a base model (Llama, Mistral, Phi, BERT, custom) and name it.
-2. **Data Source** — an existing **dataset** or an **external URL** (json/csv/parquet).
-3. **Pipeline Template** — optionally seed the ETL from an existing Agent or Project.
-4. **ETL Pipeline** — enable + configure transformations and output format (JSONL/CSV/Parquet).
-5. **Training** — epochs, learning rate, batch size, validation split, extra hyperparameters.
-6. **AI Provider** — TogetherAI (default), OpenAI, or Runpod; optional stored credential.
-7. **Hugging Face** — optional publishing, with live token validation (whoami).
-8. **Review** — confirm and submit the job.
+1. **Model** — an open-weight language model from the list, or any Hugging Face id. Image, music and embedding
+   models are shown as in progress.
+2. **Data** — a dataset of the organization, or new data collected by a pipeline the assistant designs.
+3. **Examples** — how a row becomes a training example (templates, or answers written by a teacher model).
+4. **Training** — full, LoRA or QLoRA, and the settings.
+5. **GPU** — provider (RunPod; others in progress), GPU with its **cost per hour**, maximum hours.
+6. **Review** — the `kind: FineTuning` manifest, checked by the API, and the maximum cost to accept.
 
 ## Install
 
@@ -64,11 +61,12 @@ With no `onJobCreated`, the wizard navigates to `/dashboard/models/fine-tuning/:
 
 Prefixed with the configured `apiBase`, sent with `Authorization: Bearer <token>`:
 
-- `GET /api/datasets` — dataset picker (Step 2)
-- `GET /api/agents`, `GET /api/projects` — ETL pipeline template sources (Step 3)
-- `GET /api/cloud-credentials?provider=TOGETHERAI` — provider credential picker (Step 6)
-- `POST /api/fine-tuning/hf/validate-token` — Hugging Face token whoami (Step 7)
-- `POST /api/fine-tuning/jobs` — submit the fine-tuning job (Step 8)
+- `GET /api/datasets` — dataset picker
+- `GET /api/llm-gateway/options` — GPUs with their current cost per hour
+- `POST /api/fine-tuning/etl`, `GET /api/fine-tuning/etl` — new data from a pipeline
+- `POST /api/fine-tuning/manifest` — dry run and save of the plan
+- `POST /api/fine-tuning/jobs/{id}/trigger` — start, after the maximum cost is accepted
+- `/api/agentic/*` — the planning assistant
 
 ## Build
 

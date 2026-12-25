@@ -12,9 +12,9 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Step 5: Training Configuration</h2>
+        <h2 className="text-2xl font-semibold text-gray-900">Training</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Configure hyperparameters and training settings for your model
+          How the model learns. The defaults are a good start
         </p>
       </div>
 
@@ -29,7 +29,9 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
             <button
               key={m}
               type="button"
-              onClick={() => onUpdate({ trainingConfig: { ...tc, method: m } })}
+              onClick={() => onUpdate({
+                trainingConfig: { ...tc, method: m, learningRate: m === 'full' ? 0.00002 : tc.method === 'full' ? 0.0002 : tc.learningRate },
+              })}
               className={`p-3 text-left rounded-lg border-2 transition-colors ${
                 (tc.method || 'lora') === m ? 'border-purple-500 bg-purple-50' : 'border-gray-200 hover:border-gray-300'
               }`}
@@ -68,8 +70,7 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
           </div>
         )}
         <p className="text-xs text-gray-500">
-          Method and LoRA settings apply to the RunPod engine (open-weight models). For LoRA/QLoRA a learning rate
-          around 2e-4 works well.
+          A learning rate around 0.0002 works well for LoRA and QLoRA, around 0.00002 for full fine-tuning.
         </p>
       </div>
 
@@ -81,7 +82,7 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
           <input
             type="number"
             min="1"
-            max="100"
+            max="20"
             value={data.trainingConfig.epochs}
             onChange={(e) => onUpdate({
               trainingConfig: {
@@ -91,7 +92,7 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
             })}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
-          <p className="mt-1 text-xs text-gray-500">Number of training epochs (1-100)</p>
+          <p className="mt-1 text-xs text-gray-500">Number of training epochs (1-20)</p>
         </div>
 
         <div>
@@ -100,8 +101,8 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
           </label>
           <input
             type="number"
-            step="0.0001"
-            min="0.00001"
+            step="0.00001"
+            min="0.000001"
             max="0.1"
             value={data.trainingConfig.learningRate}
             onChange={(e) => onUpdate({
@@ -122,7 +123,7 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
           <input
             type="number"
             min="1"
-            max="128"
+            max="64"
             value={data.trainingConfig.batchSize}
             onChange={(e) => onUpdate({
               trainingConfig: {
@@ -132,7 +133,7 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
             })}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
-          <p className="mt-1 text-xs text-gray-500">Batch size (1-128)</p>
+          <p className="mt-1 text-xs text-gray-500">Batch size (1-64)</p>
         </div>
 
         <div>
@@ -141,56 +142,22 @@ export function Step5TrainingConfig({ data, onUpdate }: Step5TrainingConfigProps
           </label>
           <input
             type="number"
-            step="0.1"
-            min="0"
-            max="0.5"
+            step="0.05"
+            min="0.05"
+            max="0.45"
             value={data.trainingConfig.validationSplit}
             onChange={(e) => onUpdate({
               trainingConfig: {
                 ...data.trainingConfig,
-                validationSplit: parseFloat(e.target.value) || 0.2,
+                validationSplit: parseFloat(e.target.value) || 0.1,
               },
             })}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
           />
-          <p className="mt-1 text-xs text-gray-500">Validation split ratio (0-0.5)</p>
+          <p className="mt-1 text-xs text-gray-500">Share of examples kept aside to compare the trained model with the original (0.05-0.45)</p>
         </div>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Additional Hyperparameters (JSON)
-        </label>
-        <textarea
-          value={JSON.stringify(data.trainingConfig.hyperparameters, null, 2)}
-          onChange={(e) => {
-            try {
-              const parsed = JSON.parse(e.target.value);
-              onUpdate({
-                trainingConfig: {
-                  ...data.trainingConfig,
-                  hyperparameters: parsed,
-                },
-              });
-            } catch (err) {
-              // Invalid JSON, ignore
-            }
-          }}
-          placeholder='{"warmup_steps": 100, "weight_decay": 0.01, ...}'
-          rows={6}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-        />
-        <p className="mt-1 text-xs text-gray-500">
-          Optional: Add custom hyperparameters as JSON (e.g., warmup_steps, weight_decay, etc.)
-        </p>
-      </div>
-
-      <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-        <p className="text-sm text-yellow-800">
-          <strong>⚠️ Note:</strong> These settings will be used when training your model with TogetherAI.
-          Adjust based on your dataset size and computational resources.
-        </p>
-      </div>
     </div>
   );
 }

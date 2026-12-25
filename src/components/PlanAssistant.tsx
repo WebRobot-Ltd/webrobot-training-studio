@@ -15,7 +15,6 @@ const EXAMPLES = [
   'A small model that classifies public tenders into sectors, from the tenders we collected',
   'Teach a model to summarize our news articles in two sentences in Italian',
   'Extract venue, city and date from event descriptions as JSON',
-  'A music model that writes in the style of Mozart, from the public-domain recordings we collected',
 ];
 
 export interface FineTuningPlan {
@@ -64,12 +63,14 @@ export function extractPlan(result: unknown): { plan?: FineTuningPlan; summary?:
 /** The wizard state a plan produces (dataset columns and path are read from the dataset list). */
 export async function planToWizard(plan: FineTuningPlan, current: FineTuningWizardData): Promise<Partial<FineTuningWizardData>> {
   const u: Partial<FineTuningWizardData> = {};
+  const kind = (plan.baseModel && kindOf(plan.baseModel)) || plan.modelType || 'llm';
+  if (kind !== 'llm') throw new Error('Only language models can be trained from here today: the other kinds are in progress.');
   if (plan.modelName) u.modelName = plan.modelName;
   if (plan.modelDescription) u.modelDescription = plan.modelDescription;
-  if (plan.modelType) u.modelType = plan.modelType;
+  u.modelType = 'llm';
   if (plan.baseModel) {
     const known = BASE_MODELS.map((m) => m.id);
-    if (known.includes(plan.baseModel)) { u.baseModel = plan.baseModel; u.modelType = kindOf(plan.baseModel) || u.modelType; }
+    if (known.includes(plan.baseModel)) { u.baseModel = plan.baseModel; }
     else { u.baseModel = 'custom'; u.customBaseModel = plan.baseModel; }
   }
   if (plan.datasetId == null && plan.etlGoal) {
@@ -191,7 +192,7 @@ export function PlanAssistant({ data, onApply }: {
       if (status !== 'COMPLETED' && status !== 'SUCCEEDED') { setMsg({ error: true, text: r.errorMessage || 'The assistant failed' }); return; }
       const ans = extractPlan(r.result);
       if (!ans.plan) { setMsg({ error: !ans.needs, text: ans.needs || 'The assistant gave no plan: describe the goal again' }); return; }
-      onApply(await planToWizard(ans.plan, data));
+      try { onApply(await planToWizard(ans.plan, data)); } catch (e: any) { setMsg({ error: true, text: e?.message || String(e) }); return; }
       setOutcome({
         summary: ans.summary,
         warnings: ans.warnings,
@@ -234,11 +235,11 @@ export function PlanAssistant({ data, onApply }: {
           {outcome.warnings?.filter(Boolean).map((w) => <p key={w} className="text-amber-800">⚠ {w}</p>)}
           {outcome.etl ? (
             <p className="text-purple-800">
-              No dataset of yours fits yet: Step 2 → <strong>New data</strong> has the brief for the data engineer agent.
+              No dataset of yours fits yet: the Data step → <strong>New data</strong> has the brief for the data engineer agent.
               Design and run the pipeline there, then press “Plan it” again to complete the training examples.
             </p>
           ) : (
-            <p className="text-gray-600">Review each step, change what you want, then submit. Nothing runs until you start it.</p>
+            <p className="text-gray-600">Review each step, change what you want, then start. Nothing runs until you start it.</p>
           )}
         </div>
       )}

@@ -1,10 +1,8 @@
 /**
  * webrobot-training-studio — the WebRobot fine-tuning wizard as host-agnostic React.
  *
- * An 8-step wizard to fine-tune a small model on your data: pick a base model, choose a data
- * source (an existing dataset or an external URL), optionally template + shape it with an ETL
- * pipeline, set training hyperparameters, choose an AI provider (TogetherAI/OpenAI/Runpod),
- * optionally publish to Hugging Face, then submit a fine-tuning job.
+ * Six steps to fine-tune an open-weight language model (full, LoRA, QLoRA) on your data: model, data, training
+ * examples, training settings, GPU with its hourly cost, review. Other kinds of model are in progress.
  *
  * configureTrainingStudio() once with an apiBase + token provider, then mount
  * <ModelFineTuningWizard />.
@@ -24,9 +22,7 @@ export type { FineTuningPlan } from './components/PlanAssistant';
 
 export { Step1ModelSelection } from './components/steps/Step1ModelSelection';
 export { Step2DataSource } from './components/steps/Step2DataSource';
-export { Step3PipelineTemplate } from './components/steps/Step3PipelineTemplate';
-export { Step4ETLPipeline } from './components/steps/Step4ETLPipeline';
+export { StepExamples } from './components/steps/StepExamples';
 export { Step5TrainingConfig } from './components/steps/Step5TrainingConfig';
-export { Step6AIProvider } from './components/steps/Step6AIProvider';
-export { Step7HuggingFace } from './components/steps/Step7HuggingFace';
+export { StepGpu } from './components/steps/StepGpu';
 export { Step8Review } from './components/steps/Step8Review';

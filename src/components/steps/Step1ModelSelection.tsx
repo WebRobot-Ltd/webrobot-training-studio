@@ -10,18 +10,17 @@ interface Step1ModelSelectionProps {
 
 export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps) {
   // First the kind of model (text, image, music, embedding), then the specific open-weight model of that kind
-  // (Hugging Face ids, see ../../models.ts) or any other Hugging Face id.
-  const kind: ModelKind = (MODEL_KINDS.some((k) => k.kind === data.modelType) ? data.modelType : 'llm') as ModelKind;
-  const kindInfo = MODEL_KINDS.find((k) => k.kind === kind)!;
+  // (Hugging Face ids, see ../../models.ts) or any other Hugging Face id. Only language models can be trained.
+  const kind: ModelKind = (MODEL_KINDS.some((k) => k.kind === data.modelType && k.trainable) ? data.modelType : 'llm') as ModelKind;
   const models = BASE_MODELS.filter((m) => m.kind === kind);
   const picked = BASE_MODELS.find((m) => m.id === data.baseModel);
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Step 1: Model Selection</h2>
+        <h2 className="text-2xl font-semibold text-gray-900">Model</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Choose what kind of model you want, then the base model to fine-tune
+          Choose the open-weight language model to fine-tune
         </p>
       </div>
 
@@ -35,8 +34,9 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
               <button
                 key={k.kind}
                 type="button"
+                disabled={!k.trainable}
                 onClick={() => {
-                  if (k.kind === kind) return;
+                  if (k.kind === kind || !k.trainable) return;
                   // a model of another kind no longer fits: start from the first one of the new kind
                   const first = BASE_MODELS.find((m) => m.kind === k.kind);
                   onUpdate({ modelType: k.kind, baseModel: first ? first.id : '', customBaseModel: '' });
@@ -44,20 +44,17 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
                 className={`p-3 rounded-lg border-2 text-left transition-colors ${
                   kind === k.kind
                     ? 'border-purple-500 bg-purple-50'
-                    : 'border-gray-200 hover:border-gray-300'
+                    : k.trainable ? 'border-gray-200 hover:border-gray-300' : 'border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed'
                 }`}
               >
-                <div className="text-sm font-medium">{k.label}</div>
+                <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  {k.label}
+                  {!k.trainable && <span className="rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">In progress</span>}
+                </div>
                 <div className="mt-0.5 text-xs text-gray-500">{k.desc}</div>
               </button>
             ))}
           </div>
-          {!kindInfo.trainable && (
-            <p className="mt-2 text-xs text-amber-700">
-              Training of {kindInfo.label.toLowerCase()} models on the RunPod engine is coming soon: the model can be
-              chosen and planned, the run is not available yet.
-            </p>
-          )}
         </div>
 
         <div>
@@ -77,19 +74,6 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
             ))}
             <option value="custom">Other model (Hugging Face id)</option>
           </select>
-          {picked?.notTrainable && kindInfo.trainable && (
-            <p className="mt-1 text-xs text-amber-700">
-              This model can be planned but not trained yet on the RunPod engine: pick{' '}
-              {models.filter((m) => !m.notTrainable).map((m) => m.name.split(' (')[0]).join(', ')} to run it.
-            </p>
-          )}
-          {data.modelType === 'music' && !picked?.notTrainable && (
-            <p className="mt-1 text-xs text-gray-500">
-              Music: the dataset needs a column with the audio files (the ETL stage downloadMedia stores them in the
-              organization's storage) and a caption for each piece. Train only on music you may use: public domain,
-              CC0 or CC-BY recordings, or your own.
-            </p>
-          )}
           {picked && (picked.gated || picked.nonCommercial) && (
             <p className="mt-1 text-xs text-gray-500">
               {picked.gated && 'Gated weights: accept the licence on Hugging Face and add an HF token. '}
@@ -101,7 +85,7 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
         {data.baseModel === 'custom' && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Custom Model Path/URL
+              Hugging Face id
             </label>
             <input
               type="text"
@@ -143,26 +127,3 @@ export function Step1ModelSelection({ data, onUpdate }: Step1ModelSelectionProps
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

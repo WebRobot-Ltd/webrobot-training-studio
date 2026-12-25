@@ -1,26 +1,21 @@
 'use client';
 
-// Training Studio — Model Fine-Tuning Wizard. Author a complete fine-tuning plan across 8 steps:
-// base model → data source (existing dataset or external URL) → optional pipeline template →
-// ETL pipeline → training hyperparameters → AI provider (TogetherAI/OpenAI/Runpod) →
-// Hugging Face publishing → review & submit. Ported from the WebRobot dashboard; only the app
-// couplings are removed: API calls go through the injected client (configureTrainingStudio),
-// the JWT comes from that client's token provider, and navigation after submit is delegated to
-// the host via onJobCreated (defaulting to same-app navigation).
+// Training Studio: fine-tunes an open-weight LANGUAGE model (full, LoRA or QLoRA) in six steps: model → data →
+// training examples → training → GPU → review. The plan is a `kind: FineTuning` manifest (manifest.ts) that the
+// WebRobot API runs. Other kinds of model and other GPU providers are shown as in progress.
+// API calls go through the injected client (configureTrainingStudio); the host navigates with onJobCreated.
 
 import { useState } from 'react';
 import { WizardProgress } from './WizardProgress';
 import { WizardNavigation } from './WizardNavigation';
 import { Step1ModelSelection } from './steps/Step1ModelSelection';
 import { Step2DataSource } from './steps/Step2DataSource';
-import { Step3PipelineTemplate } from './steps/Step3PipelineTemplate';
-import { Step4ETLPipeline } from './steps/Step4ETLPipeline';
+import { StepExamples } from './steps/StepExamples';
 import { Step5TrainingConfig } from './steps/Step5TrainingConfig';
-import { Step6AIProvider } from './steps/Step6AIProvider';
-import { Step7HuggingFace } from './steps/Step7HuggingFace';
+import { StepGpu } from './steps/StepGpu';
 import { Step8Review } from './steps/Step8Review';
-import { createFineTuningJob, applyFineTuningManifest, startFineTuning } from '../client';
-import { toFineTuningManifest, usesFineTuningManifest } from '../manifest';
+import { applyFineTuningManifest, startFineTuning } from '../client';
+import { stepProblem, toFineTuningManifest } from '../manifest';
 import { PlanAssistant } from './PlanAssistant';
 
 export interface FineTuningWizardData {
@@ -42,7 +37,7 @@ export interface FineTuningWizardData {
     run?: { projectId: string; jobId: string; executionId: string; status?: string };
   };
   selectedDatasetId?: string;
-  /** Columns of the selected dataset (from its schema), offered as {placeholders} in Step 4. */
+  /** Columns of the selected dataset (from its schema), offered as {placeholders} in the examples step. */
   selectedDatasetColumns?: string[];
   /** MinIO path of the selected dataset (s3a://…), used by the RunPod / EuroHPC engines. */
   selectedDatasetPath?: string;
@@ -51,7 +46,7 @@ export interface FineTuningWizardData {
     format?: 'json' | 'csv' | 'parquet';
   };
 
-  // Step 3: Pipeline Template (optional - use existing Agent/Project as template)
+  // Kept for saved plans: no step sets it
   pipelineTemplate: {
     useTemplate: boolean;
     templateType?: 'agent' | 'project' | 'none';
@@ -59,7 +54,7 @@ export interface FineTuningWizardData {
     selectedProjectId?: string;
   };
 
-  // Step 4: ETL Pipeline Configuration
+  // Step 3: Training examples
   etlPipeline: {
     enabled: boolean;
     transformations: Array<{
@@ -98,9 +93,10 @@ export interface FineTuningWizardData {
     hyperparameters: Record<string, any>;
   };
 
-  // Step 5: AI Provider (TogetherAI)
+  // Step 5: GPU
   aiProvider: {
-    provider: 'togetherai' | 'openai' | 'runpod' | 'anthropic';
+    /** Who rents the GPU. RunPod today; other providers are added here. */
+    provider: 'runpod';
     apiKey?: string;
     endpoint?: string;
     modelEndpoint?: string;
@@ -113,7 +109,7 @@ export interface FineTuningWizardData {
     };
   };
 
-  // Step 6: Hugging Face Publishing
+  // Kept for saved plans: publishing is not part of the wizard
   huggingFace: {
     enabled: boolean;
     repositoryName: string;
@@ -136,13 +132,15 @@ export interface ModelFineTuningWizardProps {
   cancelHref?: string;
 }
 
-const TOTAL_STEPS = 8;
+const TOTAL_STEPS = 6;
 
 export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: ModelFineTuningWizardProps = {}) {
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  /** RunPod engine: the user accepted the cost ceiling shown in Step 8 (starting spends money). */
+  /** What is missing in the current step to go on. */
+  const [stepError, setStepError] = useState<string | null>(null);
+  /** RunPod engine: the user accepted the cost ceiling shown in the last step (starting spends money). */
   const [ceilingAccepted, setCeilingAccepted] = useState(false);
   const [wizardData, setWizardData] = useState<FineTuningWizardData>({
     baseModel: '',
@@ -158,16 +156,19 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
       enabled: true,
       transformations: [],
       outputFormat: 'jsonl',
+      prepare: { enabled: true, promptTemplate: '' },
     },
     trainingConfig: {
       epochs: 3,
-      learningRate: 0.0001,
+      learningRate: 0.0002,
       batchSize: 4,
-      validationSplit: 0.2,
+      validationSplit: 0.1,
+      method: 'lora',
       hyperparameters: {},
     },
     aiProvider: {
-      provider: 'togetherai',
+      provider: 'runpod',
+      runpod: { gpuType: 'NVIDIA RTX A5000', hours: 1, evaluate: true },
     },
     huggingFace: {
       enabled: false,
@@ -180,31 +181,33 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
 
   const updateWizardData = (updates: Partial<FineTuningWizardData>) => {
     setWizardData((prev) => ({ ...prev, ...updates }));
+    setStepError(null);
     setCeilingAccepted(false);   // a changed plan has a different cost: accept it again
   };
 
   const handleNext = () => {
-    if (currentStep < TOTAL_STEPS) {
-      setCurrentStep(currentStep + 1);
-    }
+    const problem = stepProblem(currentStep, wizardData);
+    setStepError(problem);
+    if (!problem && currentStep < TOTAL_STEPS) setCurrentStep(currentStep + 1);
   };
 
   const handlePrev = () => {
+    setStepError(null);
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
     }
   };
 
   const handleStepChange = (step: number) => {
-    if (step <= currentStep + 1) {
-      setCurrentStep(step);
-    }
+    if (step > currentStep) { if (step === currentStep + 1) handleNext(); return; }
+    setStepError(null);
+    setCurrentStep(step);
   };
 
   // RunPod engine: the plan becomes a `kind: FineTuning` manifest, applied and then started; Jersey runs the
   // chain (ETL output → examples → training → evaluation) and keeps the fine_tuning_jobs row up to date.
   const submitManifest = async () => {
-    if (!ceilingAccepted) throw new Error('Accept the cost ceiling in Step 8 first.');
+    if (!ceilingAccepted) throw new Error('Accept the cost ceiling in the last step first.');
     const res = await applyFineTuningManifest(toFineTuningManifest(wizardData));
     const ft = res.applied?.find((a) => a.kind === 'FineTuning');
     if (res.errors?.length || !ft?.id) throw new Error(res.errors?.join('; ') || 'The FineTuning was not saved');
@@ -221,44 +224,10 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
     setSubmitting(true);
     setSubmitError(null);
     try {
-      if (usesFineTuningManifest(wizardData)) {
-        const job = await submitManifest();
-        if (onJobCreated) onJobCreated(job);
-        else if (typeof window !== 'undefined') window.location.assign(`/dashboard/models/fine-tuning/${job.id}`);
-        return;
-      }
-      // Map the wizard's camelCase shape to the API's snake_case contract. The HF token is
-      // forwarded but never persisted — the route uses it once for whoami + createRepo, then
-      // drops it.
-      const payload = {
-        model_name: wizardData.modelName,
-        model_description: wizardData.modelDescription,
-        base_model: wizardData.baseModel === 'custom' ? (wizardData.customBaseModel || '') : wizardData.baseModel,
-        model_type: wizardData.modelType,
-        ai_provider: wizardData.aiProvider.provider,
-        training_config:
-          wizardData.aiProvider.provider === 'runpod'
-            ? { ...wizardData.trainingConfig, runpod: wizardData.aiProvider.runpod }
-            : wizardData.trainingConfig,
-        etl_pipeline: wizardData.etlPipeline,
-        data_source: {
-          // 'new' = an ETL run of the data engineer agent: its output dataset is the source
-          type: wizardData.dataSourceType === 'new' ? 'dataset' : wizardData.dataSourceType,
-          etl_run: wizardData.etlDraft?.run,
-          dataset_id: wizardData.selectedDatasetId,
-          dataset_path: wizardData.selectedDatasetPath,
-          external: wizardData.externalDataSource,
-        },
-        pipeline_template: wizardData.pipelineTemplate,
-        huggingFace: wizardData.huggingFace,
-      };
-      const job = await createFineTuningJob(payload);
-      // Hand the created job to the host (which sees the persisted plan + training progress).
-      if (onJobCreated) {
-        onJobCreated(job);
-      } else if (typeof window !== 'undefined') {
-        window.location.assign(`/dashboard/models/fine-tuning/${job.id}`);
-      }
+      const job = await submitManifest();
+      // Hand the created job to the host (which shows the progress of the training).
+      if (onJobCreated) onJobCreated(job);
+      else if (typeof window !== 'undefined') window.location.assign(`/dashboard/models/fine-tuning/${job.id}`);
     } catch (e: any) {
       setSubmitError(e?.message || 'Submit failed');
       setSubmitting(false);
@@ -272,16 +241,12 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
       case 2:
         return <Step2DataSource data={wizardData} onUpdate={updateWizardData} />;
       case 3:
-        return <Step3PipelineTemplate data={wizardData} onUpdate={updateWizardData} />;
+        return <StepExamples data={wizardData} onUpdate={updateWizardData} />;
       case 4:
-        return <Step4ETLPipeline data={wizardData} onUpdate={updateWizardData} />;
-      case 5:
         return <Step5TrainingConfig data={wizardData} onUpdate={updateWizardData} />;
+      case 5:
+        return <StepGpu data={wizardData} onUpdate={updateWizardData} />;
       case 6:
-        return <Step6AIProvider data={wizardData} onUpdate={updateWizardData} />;
-      case 7:
-        return <Step7HuggingFace data={wizardData} onUpdate={updateWizardData} />;
-      case 8:
         return (
           <Step8Review
             data={wizardData}
@@ -298,9 +263,9 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
   return (
     <div className="max-w-5xl mx-auto p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Model Fine-Tuning Wizard</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Fine-tune a language model</h1>
         <p className="mt-2 text-gray-600">
-          Create a complete fine-tuning pipeline from data preparation to model publishing
+          Full fine-tuning, LoRA or QLoRA on your data. You see the maximum cost before anything starts
         </p>
       </div>
 
@@ -316,9 +281,13 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
         {renderStep()}
       </div>
 
+      {stepError && (
+        <div role="alert" className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">{stepError}</div>
+      )}
+
       {submitError && (
         <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-800">
-          Submit failed: {submitError}
+          Not started: {submitError}
         </div>
       )}
 
@@ -329,6 +298,7 @@ export default function ModelFineTuningWizard({ onJobCreated, cancelHref }: Mode
         onPrev={handlePrev}
         onSubmit={handleSubmit}
         submitting={submitting}
+        canSubmit={ceilingAccepted}
         cancelHref={cancelHref}
       />
     </div>

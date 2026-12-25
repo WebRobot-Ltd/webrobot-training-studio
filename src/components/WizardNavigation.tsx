@@ -9,11 +9,13 @@ interface WizardNavigationProps {
   onPrev: () => void;
   onSubmit: () => void;
   submitting?: boolean;
+  /** false until the maximum cost is accepted. */
+  canSubmit?: boolean;
   /** Href for the Cancel link. Defaults to the dashboard's models page. */
   cancelHref?: string;
 }
 
-export function WizardNavigation({ currentStep, totalSteps, onNext, onPrev, onSubmit, submitting, cancelHref = '/dashboard/models' }: WizardNavigationProps) {
+export function WizardNavigation({ currentStep, totalSteps, onNext, onPrev, onSubmit, submitting, canSubmit = true, cancelHref = '/dashboard/models' }: WizardNavigationProps) {
   return (
     <div className="mt-6 flex justify-between items-center">
       <div>
@@ -48,10 +50,10 @@ export function WizardNavigation({ currentStep, totalSteps, onNext, onPrev, onSu
           <Button
             type="button"
             onClick={onSubmit}
-            disabled={!!submitting}
+            disabled={!!submitting || !canSubmit}
             className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {submitting ? 'Submitting…' : '🚀 Generate Fine-Tuning Pipeline'}
+            {submitting ? 'Starting…' : 'Start training'}
           </Button>
         )}
       </div>

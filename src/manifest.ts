@@ -25,9 +25,36 @@ const GPU_FALLBACK: Array<{ id: string; vram: number; usd: number }> = [
 
 export class ManifestError extends Error {}
 
-/** True when the plan can be expressed as a FineTuning manifest (RunPod engine on a WebRobot dataset or ETL job). */
-export function usesFineTuningManifest(d: FineTuningWizardData): boolean {
-  return d.aiProvider.provider === 'runpod' && d.dataSourceType !== 'external';
+/** What is missing in a step of the wizard, or null: checked before going to the next one. */
+export function stepProblem(step: number, d: FineTuningWizardData): string | null {
+  const p = d.etlPipeline.prepare;
+  if (step === 1) {
+    const base = d.baseModel === 'custom' ? (d.customBaseModel || '').trim() : d.baseModel;
+    if (!base) return 'Choose a base model.';
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(base)) return 'The Hugging Face id has the form organization/model.';
+    if (!d.modelName.trim()) return 'Give your model a name.';
+  }
+  if (step === 2) {
+    if (d.dataSourceType === 'dataset' && !d.selectedDatasetId) return 'Choose a dataset.';
+    if (d.dataSourceType === 'new' && !d.etlDraft?.run?.jobId) return 'Design and run the pipeline first: the model is trained on its output.';
+  }
+  if (step === 3) {
+    if (!/\{[A-Za-z0-9_]+\}/.test(p?.promptTemplate || '')) return 'Write a prompt template with at least one {column}.';
+    if (!p?.responseTemplate?.trim() && !p?.teacherModel?.trim()) return 'Write a response template, or name a teacher model that writes the answers.';
+    const cols = d.selectedDatasetColumns || [];
+    if (cols.length) {
+      const used = `${p?.promptTemplate} ${p?.responseTemplate || ''}`.match(/\{([A-Za-z0-9_]+)\}/g) || [];
+      const unknown = Array.from(new Set(used.map((x) => x.slice(1, -1)).filter((x) => !cols.includes(x))));
+      if (unknown.length) return `The dataset has no column ${unknown.map((x) => `{${x}}`).join(', ')}.`;
+    }
+  }
+  if (step === 4) {
+    const t = d.trainingConfig;
+    if (!(t.epochs >= 1 && t.epochs <= 20)) return 'Epochs: from 1 to 20.';
+    if (!(t.batchSize >= 1 && t.batchSize <= 64)) return 'Batch size: from 1 to 64.';
+    if (!(t.validationSplit > 0 && t.validationSplit < 0.5)) return 'Validation split: above 0 and below 0.5.';
+  }
+  return null;
 }
 
 // JSON strings are valid YAML double-quoted scalars: no escaping rules of our own.
@@ -41,8 +68,8 @@ export function manifestName(s: string): string {
 
 export function toFineTuningManifest(d: FineTuningWizardData): string {
   const base = d.baseModel === 'custom' ? (d.customBaseModel || '').trim() : d.baseModel;
-  if (!base) throw new ManifestError('Choose a base model (Step 1).');
-  if (!d.modelName.trim()) throw new ManifestError('Give the model a name (Step 1).');
+  if (!base) throw new ManifestError('Choose a base model (Model step).');
+  if (!d.modelName.trim()) throw new ManifestError('Give the model a name (Model step).');
 
   const L: string[] = [
     'apiVersion: webrobot.eu/v1',
@@ -57,10 +84,10 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
   L.push('  data:');
   const run = d.etlDraft?.run;
   if (d.dataSourceType === 'new') {
-    if (!run?.jobId) throw new ManifestError('Run the ETL pipeline first (Step 2): the model is trained on its output.');
+    if (!run?.jobId) throw new ManifestError('Run the ETL pipeline first (Data step): the model is trained on its output.');
     L.push(`    job: ${Number(run.jobId) || q(run.jobId)}`, '    run: auto');
   } else {
-    if (!d.selectedDatasetId) throw new ManifestError('Choose the dataset (Step 2).');
+    if (!d.selectedDatasetId) throw new ManifestError('Choose the dataset (Data step).');
     L.push(`    dataset: ${Number(d.selectedDatasetId) || q(d.selectedDatasetId)}`);
   }
 
@@ -69,7 +96,7 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
   if (d.modelType === 'music') {
     // music: one audio clip per row (the file stored by downloadMedia) with a caption; LoRA on ACE-Step
     if (!p?.enabled || !p.promptTemplate?.trim()) {
-      throw new ManifestError('Describe each clip (Step 4): a caption template with {column} placeholders.');
+      throw new ManifestError('Describe each clip: a caption template with {column} placeholders.');
     }
     L.push('  examples:', `    audio: ${q(p.audioColumn || 'media_path')}`, `    caption: ${q(p.promptTemplate)}`);
     L.push(`    clipSeconds: ${p.clipSeconds ?? 60}`);
@@ -83,7 +110,7 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
   } else {
     // examples: one per row, from {column} templates or written by a teacher model
     if (!p?.enabled || !p.promptTemplate?.trim()) {
-      throw new ManifestError('Describe the training examples (Step 4): a prompt template with {column} placeholders.');
+      throw new ManifestError('Describe the training examples (Examples step): a prompt template with {column} placeholders.');
     }
     L.push('  examples:', `    prompt: ${q(p.promptTemplate)}`);
     if (p.responseTemplate?.trim()) {
@@ -92,7 +119,7 @@ export function toFineTuningManifest(d: FineTuningWizardData): string {
       L.push('    teacher:', `      model: ${q(p.teacherModel.trim())}`);
       if (p.teacherInstruction?.trim()) L.push(`      instruction: ${q(p.teacherInstruction.trim())}`);
     } else {
-      throw new ManifestError('Step 4: give a response template or a teacher model that writes the answers.');
+      throw new ManifestError('Examples step: give a response template or a teacher model that writes the answers.');
     }
     if (p.systemPrompt?.trim()) L.push(`    system: ${q(p.systemPrompt.trim())}`);
     if (p.maxRows) L.push(`    maxRows: ${p.maxRows}`);

@@ -2,9 +2,8 @@
  * Host-agnostic client for the WebRobot Training Studio.
  *
  * The studio authors a fine-tuning plan — base model, data source (an existing dataset or an
- * external URL, optionally shaped by an ETL pipeline), training hyperparameters, AI provider
- * (TogetherAI/OpenAI/Runpod) and optional Hugging Face publishing — and submits it as a
- * fine-tuning job. This client carries the API calls the wizard needs, injected rather than
+ * new data collected by an ETL pipeline), training settings and the GPU — as a
+ * `kind: FineTuning` manifest. This client carries the API calls the wizard needs, injected rather than
  * imported, so the studio can run outside the Next app (e.g. a WordPress plugin): the host
  * calls configureTrainingStudio() once with an apiBase and a token provider.
  *
@@ -60,29 +59,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return j as T;
 }
 
-// Same as call<T>, but does NOT throw on a non-2xx: it returns the parsed body along with the
-// HTTP status. Used where the wizard renders the API's own { valid, error } contract inline
-// rather than surfacing an exception.
-async function callRaw<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<{ ok: boolean; status: number; body: T }> {
-  const { apiBase, getToken } = config();
-  const token = getToken();
-  const res = await fetch(`${apiBase}${path}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: 'no-store',
-  });
-  const j = (await res.json().catch(() => ({}))) as T;
-  return { ok: res.ok, status: res.status, body: j };
-}
-
 // The listing endpoints return either a bare array or a JSON:API-ish { data: [...] } — the app
 // normalised at each call site; we normalise once here so components receive a plain array.
 function asArray(result: any): any[] {
@@ -94,23 +70,29 @@ function asArray(result: any): any[] {
 // Datasets available to use as the raw training data source (Step 2, dataset mode).
 export const listDatasets = () => call<any>('GET', '/api/datasets').then(asArray);
 
-// ── Pipeline template sources (Step 3) ───────────────────────────────────────
+// ── GPU ──────────────────────────────────────────────────────────────────────
 
-// Existing agents, used as an ETL pipeline template (pipeline YAML + PySpark starting point).
-export const listAgents = () => call<any>('GET', '/api/agents').then(asArray);
-// Existing projects, used as an ETL pipeline template (their jobs' pipelines).
-export const listProjects = () => call<any>('GET', '/api/projects').then(asArray);
+/** GPUs with their current hourly price, for training and for serving (dedicated or serverless). */
+export interface GpuOptions {
+  provider: string;
+  /** 'platform' = paid in WebRobot credits; 'tenant' = on the organization's own provider account */
+  payer: 'platform' | 'tenant';
+  credentialId?: number | null;
+  /** seconds a serverless GPU stays on, and is paid, after the last request */
+  idleSeconds?: number;
+  gpus: Array<{
+    id: string;
+    name: string;
+    vramGb: number;
+    dedicatedUsdHour: number | null;
+    serverlessUsdHour: number | null;
+    dedicatedCreditsHour?: number | null;
+    serverlessCreditsHour?: number | null;
+    training?: boolean;
+  }>;
+}
 
-// ── AI provider (Step 6) ─────────────────────────────────────────────────────
-
-// TogetherAI cloud credentials the tenant has stored (optional credential picker).
-export const listTogetherAiCredentials = () =>
-  call<any>('GET', '/api/cloud-credentials?provider=TOGETHERAI').then(asArray);
-
-// Cloud credentials of a given provider (e.g. 'runpod': the tenant's RunPod key, used by the
-// RunPod engine). Only id and name are needed by the wizard; the key itself stays server side.
-export const listCloudCredentials = (provider: string) =>
-  call<any>('GET', `/api/cloud-credentials?provider=${encodeURIComponent(provider)}`).then(asArray);
+export const getGpuOptions = () => call<GpuOptions>('GET', '/api/llm-gateway/options');
 
 // ── Planning agent ───────────────────────────────────────────────────────────
 // The wizard's agentic assistant is the platform profile `webrobot-finetune-planner` (agent_sdk + read-only MCP
@@ -137,21 +119,6 @@ export const startAgentRun = (profileId: number, inputs: Record<string, string>)
 
 export const getAgentRun = (executionId: string) =>
   call<any>('GET', `/api/agentic/${encodeURIComponent(executionId)}`);
-
-// ── Hugging Face (Step 7) ────────────────────────────────────────────────────
-
-export interface HfTokenValidation {
-  valid?: boolean;
-  name?: string;
-  type?: 'user' | 'org';
-  orgs?: string[];
-  error?: string;
-}
-
-// Validate a Hugging Face token (whoami). The token is sent only for this check and never
-// persisted. Returns the raw contract + HTTP status so the step can render valid/error inline.
-export const validateHfToken = (token: string) =>
-  callRaw<HfTokenValidation>('POST', '/api/fine-tuning/hf/validate-token', { token });
 
 // ── FineTuning manifest (RunPod engine) ──────────────────────────────────────
 // The wizard writes a `kind: FineTuning` manifest (see manifest.ts); the host forwards it to the WebRobot
@@ -180,10 +147,3 @@ export const applyFineTuningManifest = (yaml: string) =>
 /** Starts an applied FineTuning (spends money: only after the user confirmed the ceiling). */
 export const startFineTuning = (id: number | string) =>
   call<any>('POST', `/api/fine-tuning/jobs/${encodeURIComponent(String(id))}/trigger`, {});
-
-// ── Submit (Step 8) ──────────────────────────────────────────────────────────
-
-// Submit the fine-tuning job. The wizard maps its camelCase state to this snake_case payload;
-// the HF token (inside huggingFace) is forwarded but never persisted by the route.
-export const createFineTuningJob = (payload: unknown) =>
-  call<{ id: string; [k: string]: unknown }>('POST', '/api/fine-tuning/jobs', payload);

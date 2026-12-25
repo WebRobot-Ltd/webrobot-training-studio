@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FineTuningWizardData } from '../ModelFineTuningWizard';
 import { validateFineTuningManifest, FineTuningManifestResult } from '../../client';
-import { toFineTuningManifest, usesFineTuningManifest } from '../../manifest';
+import { toFineTuningManifest } from '../../manifest';
 
 interface Step8ReviewProps {
   data: FineTuningWizardData;
@@ -91,13 +91,12 @@ function ManifestPreview({ data, accepted, onAccepted }: { data: FineTuningWizar
 }
 
 export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeilingAccepted = () => {} }: Step8ReviewProps) {
-  const manifest = usesFineTuningManifest(data);
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Step 8: Review & Generate</h2>
+        <h2 className="text-2xl font-semibold text-gray-900">Review</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Review your configuration and generate the complete fine-tuning pipeline
+          Check the plan and accept the maximum cost: nothing is spent before you start
         </p>
       </div>
 
@@ -115,7 +114,7 @@ export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeiling
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600">Base Model:</span>
-              <span className="font-medium">{data.baseModel || 'Not set'}</span>
+              <span className="font-medium">{(data.baseModel === 'custom' ? data.customBaseModel : data.baseModel) || 'Not set'}</span>
             </div>
           </div>
         </div>
@@ -125,47 +124,13 @@ export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeiling
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-600">Source Type:</span>
-              <span className="font-medium capitalize">{data.dataSourceType}</span>
+              <span className="font-medium capitalize">{data.dataSourceType === 'new' ? 'New data' : 'Dataset'}</span>
             </div>
             {data.selectedDatasetId && (
               <div className="flex justify-between">
                 <span className="text-gray-600">Dataset ID:</span>
                 <span className="font-medium">{data.selectedDatasetId}</span>
               </div>
-            )}
-            {data.pipelineTemplate.selectedAgentId && (
-              <div className="flex justify-between">
-                <span className="text-gray-600">Agent ID:</span>
-                <span className="font-medium">{data.pipelineTemplate.selectedAgentId}</span>
-              </div>
-            )}
-            {data.pipelineTemplate.selectedProjectId && (
-              <div className="flex justify-between">
-                <span className="text-gray-600">Project ID:</span>
-                <span className="font-medium">{data.pipelineTemplate.selectedProjectId}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="font-semibold text-gray-900 mb-3">ETL Pipeline</h3>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Enabled:</span>
-              <span className="font-medium">{data.etlPipeline.enabled ? 'Yes' : 'No'}</span>
-            </div>
-            {data.etlPipeline.enabled && (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Output Format:</span>
-                  <span className="font-medium uppercase">{data.etlPipeline.outputFormat}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Transformations:</span>
-                  <span className="font-medium">{data.etlPipeline.transformations.length}</span>
-                </div>
-              </>
             )}
           </div>
         </div>
@@ -203,7 +168,7 @@ export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeiling
         </div>
 
         <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="font-semibold text-gray-900 mb-3">AI Provider</h3>
+          <h3 className="font-semibold text-gray-900 mb-3">GPU</h3>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-600">Provider:</span>
@@ -232,49 +197,8 @@ export function Step8Review({ data, onSubmit, ceilingAccepted = false, onCeiling
           </div>
         </div>
 
-        {data.huggingFace.enabled && (
-          <div className="bg-gray-50 rounded-lg p-4">
-            <h3 className="font-semibold text-gray-900 mb-3">Hugging Face</h3>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Repository:</span>
-                <span className="font-medium">{data.huggingFace.repositoryName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Type:</span>
-                <span className="font-medium capitalize">{data.huggingFace.repositoryType}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Private:</span>
-                <span className="font-medium">{data.huggingFace.private ? 'Yes' : 'No'}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {manifest && <ManifestPreview data={data} accepted={ceilingAccepted} onAccepted={onCeilingAccepted} />}
-        {manifest && data.huggingFace.enabled && (
-          <div className="p-3 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800">
-            Publishing to Hugging Face is not available yet for RunPod runs: the adapter is saved in your WebRobot
-            storage (its path is shown on the fine-tuning page).
-          </div>
-        )}
-
-        {!manifest && <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-          <h4 className="font-semibold text-green-800 mb-2">What will be generated:</h4>
-          <ul className="text-sm text-green-700 space-y-1 list-disc list-inside">
-            <li>Complete ETL pipeline YAML for training set preparation</li>
-            <li>Training configuration file with all hyperparameters</li>
-            <li>TogetherAI integration code for model training</li>
-            {data.huggingFace.enabled && (
-              <li>Hugging Face publishing script and configuration</li>
-            )}
-            <li>Project and agent setup for automated fine-tuning workflow</li>
-          </ul>
-        </div>}
+        <ManifestPreview data={data} accepted={ceilingAccepted} onAccepted={onCeilingAccepted} />
       </div>
     </div>
   );
 }
-
-

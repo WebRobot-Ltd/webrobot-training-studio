@@ -8,38 +8,18 @@ interface WizardProgressProps {
 
 export function WizardProgress({ currentStep, totalSteps, onStepChange }: WizardProgressProps) {
   const steps = [
-    { step: 1, label: 'Model', icon: '🤖', desc: 'Select base model' },
-    { step: 2, label: 'Data Source', icon: '📊', desc: 'Choose training data' },
-    { step: 3, label: 'ETL Pipeline', icon: '⚙️', desc: 'Generate data pipeline' },
-    { step: 4, label: 'Training', icon: '🎓', desc: 'Configure training' },
-    { step: 5, label: 'AI Provider', icon: '🔌', desc: 'Setup TogetherAI' },
-    { step: 6, label: 'Publishing', icon: '📤', desc: 'Hugging Face setup' },
-    { step: 7, label: 'Review', icon: '✅', desc: 'Review & generate' }
+    { step: 1, label: 'Model', icon: '1', desc: 'Choose the base model and give yours a name' },
+    { step: 2, label: 'Data', icon: '2', desc: 'Choose a dataset, or have the data engineer agent collect one' },
+    { step: 3, label: 'Examples', icon: '3', desc: 'Turn each row into a question and the expected answer' },
+    { step: 4, label: 'Training', icon: '4', desc: 'Choose LoRA, QLoRA or full fine-tuning and its settings' },
+    { step: 5, label: 'GPU', icon: '5', desc: 'Choose the GPU and the time limit, with the hourly cost' },
+    { step: 6, label: 'Review', icon: '6', desc: 'Check the plan, accept the maximum cost and start' },
   ];
-
-  const getCurrentStepDescription = (step: number) => {
-    switch (step) {
-      case 1:
-        return 'Select the base model you want to fine-tune and configure basic model information';
-      case 2:
-        return 'Choose your data source: existing dataset, agent output, project data, or external source';
-      case 3:
-        return 'Generate and configure the ETL pipeline to prepare your training dataset';
-      case 4:
-        return 'Configure training hyperparameters: epochs, learning rate, batch size, and more';
-      case 5:
-        return 'Set up TogetherAI integration for model training and inference';
-      case 6:
-        return 'Configure Hugging Face repository for model publishing and sharing';
-      default:
-        return 'Review your complete fine-tuning configuration and generate the pipeline';
-    }
-  };
 
   return (
     <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 mt-4 mb-6">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-lg font-semibold text-purple-800">🎯 Model Fine-Tuning Pipeline</h3>
+        <h3 className="text-lg font-semibold text-purple-800">Fine-tuning</h3>
         <div className="text-sm text-purple-600">
           Step {currentStep} of {totalSteps}
         </div>
@@ -78,7 +58,7 @@ export function WizardProgress({ currentStep, totalSteps, onStepChange }: Wizard
       </div>
 
       <div className="text-sm text-purple-700 bg-purple-100 rounded-md p-3">
-        💡 <strong>Current Step:</strong> {getCurrentStepDescription(currentStep)}
+        {steps[currentStep - 1]?.desc}
       </div>
     </div>
   );
